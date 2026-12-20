@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="274" viewBox="0 0 980 274" role="img" aria-labelledby="title desc">
+  <title id="title">How ChemFacet shares a representation across predictions</title>
+  <desc id="desc">A SMILES string or an amino acid sequence goes through its own frozen encoder. The resulting embedding is computed once and reused across many property-specific linear predictors.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1 9 5 1 9" fill="none" stroke="#373731" stroke-width="1.6"/>
+    </marker>
+    <g id="feature" stroke="#151512" stroke-width="4">
+      <path d="M0 0v25m7-25v25m21-25v25m14-25v25m7-25v25m28-25v25m14-25v25m7-25v25m21-25v25"/>
+      <path opacity=".32" d="M14 0v25m7-25v25m14-25v25m21-25v25m7-25v25m7-25v25m14-25v25m21-25v25m7-25v25"/>
+    </g>
+  </defs>
+  <rect width="980" height="274" fill="#f6f6f3"/>
+  <path d="M34 56H946M34 153H946" fill="none" stroke="#c2c2ba"/>
+  <g font-family="Helvetica,Arial,sans-serif" font-size="13" fill="#41413b" letter-spacing="1.6">
+    <text x="35" y="35">INPUT</text>
+    <text x="248" y="35">FROZEN ENCODER</text>
+    <text x="514" y="35">EMBEDDING</text>
+    <text x="740" y="35">LINEAR PREDICTORS</text>
+  </g>
+  <g fill="#141411" font-family="Georgia,serif" font-size="22">
+    <text x="34" y="111">SMILES</text>
+    <text x="34" y="212">Sequence</text>
+    <text x="248" y="101">Molecule model</text>
+    <text x="248" y="202">Protein model</text>
+  </g>
+  <g fill="#55554e" font-family="Helvetica,Arial,sans-serif" font-size="15">
+    <text x="249" y="124">UniChem</text><text x="249" y="225">UniRef50</text>
+  </g>
+  <g stroke="#373731" fill="none" stroke-width="1.3" marker-end="url(#arrow)">
+    <path d="M194 104h33"/><path d="M194 205h33"/>
+    <path d="M435 104h47"/><path d="M435 205h47"/>
+    <path d="M658 104h21q9 0 9-9v-4q0-9 9-9h25"/><path d="M658 104h64"/><path d="M658 104h21q9 0 9 9v4q0 9 9 9h25"/>
+    <path d="M658 205h21q9 0 9-9v-4q0-9 9-9h25"/><path d="M658 205h64"/><path d="M658 205h21q9 0 9 9v4q0 9 9 9h25"/>
+  </g>
+  <use href="#feature" x="514" y="91"/>
+  <use href="#feature" transform="translate(633,192) scale(-1,1)"/>
+  <g fill="#201f1c" font-family="Helvetica,Arial,sans-serif" font-size="16">
+    <text x="740" y="87">Water solubility</text>
+    <text x="740" y="109">Partition coefficient</text>
+    <text x="740" y="131">Melting point</text>
+    <text x="740" y="188">Isoelectric point</text>
+    <text x="740" y="210">Helix fraction</text>
+    <text x="740" y="232">Solubility</text>
+  </g>
+</svg>

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="336" viewBox="0 0 960 336" role="img" aria-labelledby="title desc">
+<title id="title">Precision and recall after threshold tuning</title>
+<desc id="desc">In both test panels, choosing thresholds on validation data lowered mean precision and raised mean recall. Open circles show 0.5. Filled circles show tuned thresholds.</desc>
+<rect width="960" height="336" fill="#f6f6f3"/>
+<g font-family="Arial,Helvetica,sans-serif" fill="#171715" font-size="17">
+<text x="32" y="40" font-family="Georgia,serif" font-size="25">Mean test scores</text>
+<circle cx="623" cy="33" r="6" fill="#f6f6f3" stroke="#161613" stroke-width="2.3"/><text x="639" y="39">Fixed at 0.5</text>
+<circle cx="766" cy="33" r="7"/><text x="783" y="39">Validation-tuned</text>
+<path stroke="#c7c7bd" d="M302.0 68V276"/><text x="302.0" y="309" fill="#44443d" font-size="15" text-anchor="middle">0.5</text>
+<path stroke="#c7c7bd" d="M451.0 68V276"/><text x="451.0" y="309" fill="#44443d" font-size="15" text-anchor="middle">0.6</text>
+<path stroke="#c7c7bd" d="M600.0 68V276"/><text x="600.0" y="309" fill="#44443d" font-size="15" text-anchor="middle">0.7</text>
+<path stroke="#c7c7bd" d="M749.0 68V276"/><text x="749.0" y="309" fill="#44443d" font-size="15" text-anchor="middle">0.8</text>
+<path stroke="#c7c7bd" d="M898.0 68V276"/><text x="898.0" y="309" fill="#44443d" font-size="15" text-anchor="middle">0.9</text>
+<path stroke="#aaaaa0" d="M30 172H925"/>
+<text font-family="Georgia,serif" font-size="22" x="32" y="122">SMILES</text>
+<text x="146" y="100">Precision</text><path d="M657.54 94H528.64" stroke="#52524a" stroke-width="2"/><circle cx="657.54" cy="94" r="6" fill="#f6f6f3" stroke="#141411" stroke-width="2.3"/><circle cx="528.64" cy="94" r="7"/>
+<text x="672.54" y="99" text-anchor="start" font-size="15">0.7386</text>
+<text x="513.64" y="99" text-anchor="end" font-size="15">0.6521</text>
+<text x="146" y="144">Recall</text><path d="M435.98 138H640.92" stroke="#52524a" stroke-width="2"/><circle cx="435.98" cy="138" r="6" fill="#f6f6f3" stroke="#141411" stroke-width="2.3"/><circle cx="640.92" cy="138" r="7"/>
+<text x="420.98" y="143" text-anchor="end" font-size="15">0.5899</text>
+<text x="655.92" y="143" text-anchor="start" font-size="15">0.7275</text>
+<text font-family="Georgia,serif" font-size="22" x="32" y="230">Protein</text>
+<text x="146" y="208">Precision</text><path d="M703.10 202H632.39" stroke="#52524a" stroke-width="2"/><circle cx="703.10" cy="202" r="6" fill="#f6f6f3" stroke="#141411" stroke-width="2.3"/><circle cx="632.39" cy="202" r="7"/>
+<text x="718.10" y="207" text-anchor="start" font-size="15">0.7692</text>
+<text x="617.39" y="207" text-anchor="end" font-size="15">0.7217</text>
+<text x="146" y="252">Recall</text><path d="M550.58 246H810.54" stroke="#52524a" stroke-width="2"/><circle cx="550.58" cy="246" r="6" fill="#f6f6f3" stroke="#141411" stroke-width="2.3"/><circle cx="810.54" cy="246" r="7"/>
+<text x="535.58" y="251" text-anchor="end" font-size="15">0.6668</text>
+<text x="825.54" y="251" text-anchor="start" font-size="15">0.8413</text>
+</g></svg>
