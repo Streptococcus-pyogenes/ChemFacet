@@ -14,8 +14,8 @@ function examples(control,options,ko){
 function unlinked(box,ko,draft){
  const title=document.createElement('b'),note=document.createElement('span')
  title.textContent=draft?(ko?'예측 전':'Ready for input'):(ko?'예측 모델 미연결':'Prediction model offline')
- note.textContent=ko?'현재 시안에는 예시 3종의 예측값만 저장되어 있습니다.':'This preview includes saved predictions for the three examples only.'
- box.replaceChildren(title,note)
+ note.textContent=ko?'새 입력을 분석하려면 ChemFacet.cmd를 실행한 뒤 로컬 앱을 열어 주세요. ':'Start ChemFacet.cmd and open the local app to analyze new inputs. '
+ box.replaceChildren(title,note,launchLink((en,kr)=>ko?kr:en))
 }
 function normalizedQuery(v){
  return String(v).normalize('NFKC').toLowerCase().replaceAll('α','alpha').replaceAll('β','beta').replace(/[^\p{L}\p{N}]+/gu,'')
@@ -37,13 +37,15 @@ async function readPanel(node){
  return Array.from({length:n},(_,i)=>{
   while(gaps.has(seq))seq++
   const r=[seq++,...cols.slice(1).map(c=>c[i])]
+  r.slot=i
   r.test=stats.map(c=>c[i])
   r.definition=definitions[r[0]]
   return r
  })
 }
 const sigmoid=v=>1/(1+Math.exp(-v))
-const positiveScore=score=>score>=0.5
+// sigmoid(logit) >= 0.5. Test before rounding the displayed score.
+const positiveLogit=logit=>logit>=0
 function scoreText(v){
  if(v<.00005)return '<0.0001'
  if(v>=.99995)return '>0.9999'
@@ -53,9 +55,9 @@ function scoreText(v){
  }
  return v.toFixed(v<.001||v>.999?4:3)
 }
-function binaryResult(score,tr,encoded=false){
- const positive=positiveScore(score)
- const text=positive?'O':'X',unit=scoreText(score)
+function binaryResult(logit,tr,encoded=false){
+ const positive=positiveLogit(logit),score=sigmoid(logit)
+ const text=positive?'O':'X',unit=score===.5&&logit!==0?(positive?'>0.5000':'<0.5000'):scoreText(score)
  const desc=encoded?tr('Predicted source label ','원본 라벨 예측 ')+(positive?'1':'0'):tr(positive?'Predicted positive':'Predicted negative',positive?'해당한다고 예측':'해당한다고 예측하지 않음')
  return {text,unit,cls:'binary',help:desc+' · '+tr('Model score','예측 점수')+' '+unit+tr(' (uncalibrated)',' (보정 전)')}
 }
@@ -109,7 +111,7 @@ function performance(meta,tr){
   else if(r2<0)reasons.push(tr('The squared error exceeds that of the test mean.','테스트 평균만 사용했을 때보다 예측 오차가 컸습니다.'))
  }else{
   const recorded=pu||meta.recorded,encoded=meta.encoded
-  const noCalls=tp+fp===0
+  const noCalls=tp!=null&&fp!=null&&tp+fp===0
   if(pos!==null)samples+=' · '+(recorded?tr('Recorded ','기록 '):encoded?tr('Label 1 × ','라벨 1인 사례 '):tr('Positive ','양성 '))+prettyCount(pos)+tr('','건')
   const precisionHelp=noCalls?tr('The model made no positive predictions, so precision is undefined.','테스트에서 O로 예측한 사례가 없어 정밀도를 계산할 수 없습니다.'):
    recorded?tr('Of the cases predicted O, the fraction with a matching record in this test sample. Unrecorded cases may have this feature too.','테스트 표본에서 O로 예측한 사례 중 이 특성이 실제로 기록된 비율입니다. 기록이 없어도 해당 특성이 있을 수 있습니다.'):
@@ -118,9 +120,9 @@ function performance(meta,tr){
   const recallHelp=recorded?tr('Of all recorded cases, the fraction the model predicted O.','해당 특성이 기록된 사례 중 모델이 O로 예측한 비율입니다.'):
    encoded?tr('Of all cases labeled 1, the fraction predicted O.','원자료의 라벨이 1인 사례 중 모델이 O로 예측한 비율입니다.'):
    tr('Among labeled positives, the share predicted positive.','테스트 자료의 양성 사례 중 모델이 O로 찾아낸 비율입니다.')
-  item('F1',readableNum(f1),tr('Harmonic mean of precision and recall. It is zero when the model finds none of the positive labels.','정밀도와 재현율의 조화평균입니다. 두 값이 높을수록 1에 가까워지며 양성 사례를 하나도 찾지 못하면 0입니다.'))
-  item(tr('Precision','정밀도'),readableNum(pr),precisionHelp)
-  item(tr('Recall','재현율'),readableNum(rec),recallHelp)
+  if(f1!=null)item('F1',readableNum(f1),tr('Harmonic mean of precision and recall. It is zero when the model finds none of the positive labels.','정밀도와 재현율의 조화평균입니다. 두 값이 높을수록 1에 가까워지며 양성 사례를 하나도 찾지 못하면 0입니다.'))
+  if(pr!=null||noCalls)item(tr('Precision','정밀도'),readableNum(pr),precisionHelp)
+  if(rec!=null)item(tr('Recall','재현율'),readableNum(rec),recallHelp)
   item('AP',readableNum(ap),recorded?tr('Average precision at the ranks of recorded cases. Higher values indicate that cases with records tend to rank earlier.','점수가 높은 순서로 정렬했을 때 기록된 사례가 얼마나 앞에 모이는지 나타냅니다. 기록된 사례가 나올 때마다 계산한 정밀도의 평균입니다.'):tr('Average precision at the ranks of labeled positives. Higher means positive examples tend to appear earlier.','예측 점수 순으로 정렬해 양성 사례가 나타나는 순위마다 정밀도를 계산한 뒤 평균합니다. 양성이 앞에 모일수록 높습니다.'))
   if(!pu)item('AUROC',readableNum(roc),tr('How often a positive example scores higher than a negative one. A tie counts as half.','양성과 음성에서 한 건씩 뽑았을 때 양성의 점수가 더 높은 비율입니다. 동점은 절반으로 계산합니다.'))
   if(noCalls)reasons.push(precisionHelp)
@@ -143,7 +145,7 @@ function explanation(meta,tr){
  const {protein,name,english,meaning,interpret,extra,note,source,id,index,test,facts}=meta
  const line=(key,value,nums=false)=>value!==''&&value!=null?'<dt>'+safeText(key)+'</dt><dd'+(nums?' class="numeric"':'')+'>'+safeText(value)+'</dd>':''
  const data=protein?tr('Protein sequence clusters','단백질 서열 군집별 분할'):tr('Molecular scaffolds','분자 골격별 분할')
- const model=protein?'ChemFacet Protein · Pure Random Top-K · seed 20261210':'ChemFacet SMILES · SAE · 2026.11.17'
+ const model=meta.model||savedModel(protein)
  const trainCount=test?[tr('Train ','학습 ')+prettyCount(test[0]),tr('Calibration ','검증 ')+prettyCount(test[1]),tr('Test ','테스트 ')+prettyCount(test[2])].join('  /  '):''
  const heading=tr('Item description','항목 설명')
  const details=line(tr('Item','항목'),name)+line(tr('Original name','영문명'),english&&english.toLowerCase()!==name.toLowerCase()?english:'')+

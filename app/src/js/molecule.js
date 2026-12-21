@@ -219,8 +219,8 @@ function getName(t){
 const molProvider=t=>direction(t)&&(t[10]&4)?trans('TDC · source label','TDC · 원본 라벨'):({BradleyOpenMeltingPoint:'Bradley',SangsterLogP:'Sangster LogP',CheminfoFlashPoint:'Cheminfo',PatinyMeltingPoint:'Patiny',MansouriReadyBiodegradation:'Mansouri',HuangBiodegradationCuratedSCS:'Huang',PSDI_PChProp:'PSDI'}[t[2]]||t[2])
 const categories={role:['Role','역할'],property:['Property','물성'],target:['Target activity','표적 활성'],admet:['ADMET','ADMET'],Functional:['Functional assay','기능 시험'],Binding:['Binding assay','결합 시험'],Screening:['Screening','활성 선별'],Bioactivity:['Bioactivity','생물활성'],Toxicology:['Toxicology','독성'],Toxicity:['Toxicity','독성'],Odor:['Odor','향 특성'],Quantum:['Quantum property','양자화학 물성'],ADME:['ADME','ADME'],Physicochemical:['Physical property','물리화학적 특성'],Biodegradation:['Biodegradation','생분해성']}
 const molCategory=t=>t[2]==='OpenPOM'?trans('Odor','향 특성'):t[3]==='role'?trans('Role or use','역할·용도'):t[7]==='Physicochemical'?trans('Property','물성'):trans(...(categories[t[7]]||categories[t[3]]))
-const above=(t,i)=>positiveScore(sigmoid(t[5][i]))
-const rawMol=(t,i)=>t[5][i]
+const rawMol=(t,i)=>localInference?t.liveValue:t[5][i]
+const above=(t,i)=>positiveLogit(rawMol(t,i))
 function molOutcome(t,i,short=false){
  const v=rawMol(t,i),flag=t[10]
  if(!direction(t)){
@@ -228,7 +228,7 @@ function molOutcome(t,i,short=false){
   if((['nM','µM','mg/L','mg/m³','mg/kg','mg/kg/day','mL/min/kg','K','a.u.'].includes(unit)&&v<0)||((unit==='%'||unit==='/ 100')&&(v<0||v>100)))return outcome(trans('Out of range','범위 밖'),'','relative')
   return outcome(number(v,Math.abs(v)<.1?3:2),short?'':unit)
  }
- return binaryResult(sigmoid(v),trans,!!(flag&4))
+ return binaryResult(v,trans,!!(flag&4))
 }
 const molDefinitions={
  4972:['The amount that dissolves in water, on a base-10 logarithmic scale.','물에 녹는 몰 농도에 상용로그를 취한 값입니다.'],
@@ -307,7 +307,7 @@ function moleculeReading(t,i){
  return trans('Predicted value for this molecule under these conditions: '+output+'.','이 조건에서 예측한 값은 '+output+'입니다.')
 }
 function evidence(t){
- const i=state.mol,cl=direction(t),facts=[],flag=t[10],v=t[5][i]
+ const i=state.mol,cl=direction(t),facts=[],flag=t[10],v=rawMol(t,i)
  if(cl)facts.push([trans('Score','시그모이드 점수'),modelScore(sigmoid(v))],[trans('Logit','로짓'),prettyRaw(v,9)])
  else facts.push([trans('Raw output','원래 예측값'),prettyRaw(v,8)+(units(t)?' '+units(t):'')])
  let note=cl?scoreNotice(trans):''
@@ -316,7 +316,7 @@ function evidence(t){
  if(flag&16)note=trans('The reference data are calculated values.','계산된 값을 정답 자료로 사용했습니다.')
  const interpret=moleculeReading(t,i)
  const extra=t[2]==='BindingDB'||t[2]==='ChEMBL'?t[8]:''
- return explanation({name:getName(t),english:en[t[0]]||t[14],meaning:molMeaning(t),interpret,extra,facts,note,source:t[2],id:t[6],index:t[0],mode:cl?'binary':'reg',test:t.test,encoded:!!(flag&4),recorded:!!(flag&8),errUnit:units(t)==='%'?'%p':units(t)},trans)
+ return explanation({model:t.model,name:getName(t),english:en[t[0]]||t[14],meaning:molMeaning(t),interpret,extra,facts,note,source:t[2],id:t[6],index:t[0],mode:cl?'binary':'reg',test:t.test,encoded:!!(flag&4),recorded:!!(flag&8),errUnit:units(t)==='%'?'%p':units(t)},trans)
 }
 const field=el('input'),plane=el('plane')
 let userMolecule=null,molEditing=false,molFeedback='',molError=false
@@ -444,7 +444,13 @@ plane.onpointerup=plane.onpointercancel=e=>{
  if(plane.hasPointerCapture(e.pointerId))plane.releasePointerCapture(e.pointerId)
 }
 plane.onlostpointercapture=()=>{flatDrag=null}
+let submittedSmiles='',catalogFailed=false
+const predictor=inferenceClient('smiles',root,el,trans,next=>{
+ records=next
+ lookup=new Map(records.map(t=>[t[0],t]))
+},render)
 function moleculeExample(i){
+ submittedSmiles=''
  userMolecule=null;molEditing=false;molError=false;molFeedback=''
  resetInteraction()
  Object.assign(state,{mol:i,fullResults:false,expand:null,page:0,group:'all',q:'',kind:'all',rot:angles[i],zoom:1})
@@ -527,11 +533,16 @@ let requestId=0
 async function submitMol(){
  const serial=++requestId
  const value=field.value.trim(),record=molFiles.row()
+ if(localInference){
+  submittedSmiles=value
+  if(predictor.failed)predictor.clear()
+  if(molEditing)render()
+ }
  const index=record?.molfile?-1:coords.findIndex(v=>v.smiles===value)
  molError=false;molFeedback=''
  if(index!==-1){
   moleculeExample(index)
-  molFeedback=trans('Saved predictions loaded','저장된 예측값을 불러왔습니다.')
+  if(!localInference)molFeedback=trans('Saved predictions loaded','저장된 예측값을 불러왔습니다.')
  }else{
   try{
    if(!value)throw Error('empty')
@@ -567,6 +578,7 @@ async function submitMol(){
 }
 field.addEventListener('input',()=>{
  ++requestId
+ submittedSmiles=''
  molFiles.edit(field.value)
  const changed=!molEditing
  userMolecule=null;molEditing=true;molFeedback='';molError=false;state.fullResults=false;state.expand=null
@@ -590,7 +602,7 @@ const molFiles=attachFiles(el,()=>'mol',trans,path,r=>{
   r.info=[f.formula,Number(f.relativeWeight.toFixed(6))]
  }catch{throw Error(v.length>850&&!r.molfile?trans('Up to 850 SMILES characters.','SMILES는 850자까지 표시합니다.'):trans('Invalid molecule.','분자 형식을 확인해 주세요.'))}
 },async r=>{
- ++requestId;userMolecule=null;molEditing=true;molError=false;molFeedback=''
+ ++requestId;submittedSmiles='';userMolecule=null;molEditing=true;molError=false;molFeedback=''
  field.value=r?.text||'';field.scrollTop=field.scrollLeft=0
  resetInteraction();Object.assign(state,{q:'',page:0,group:'all',kind:'all',fullResults:false,expand:null})
  if(r&&!r.error)await submitMol()
@@ -598,14 +610,16 @@ const molFiles=attachFiles(el,()=>'mol',trans,path,r=>{
 })
 field.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submitMol()}}
 el('clear').onclick=()=>{molFiles.reset();field.value='';field.dispatchEvent(new Event('input'));field.focus()}
-el('example').onchange=e=>{if(e.target.value==='')return;molFiles.reset();moleculeExample(+e.target.value);render();save()}
+el('example').onchange=e=>{if(e.target.value==='')return;molFiles.reset();++requestId;moleculeExample(+e.target.value);render();save()}
 function molForm(){
  const sample=!molEditing&&!userMolecule,has3D=!!shownMolecule()
+ predictor.update(sample?coords[state.mol].smiles:submittedSmiles,loaded?records:[])
+ const available=localInference?predictor.ready:sample&&loaded
  el('name').textContent=trans('Molecular structure','분자 구조')
  el('label').textContent='SMILES'
  el('dimensions').setAttribute('aria-label',trans('Molecular view','구조 표시 방식'))
  el('title').textContent=hub.prediction(0,state.ko)
- el('basis').textContent=sample?trans('Example ','예시 ')+String(state.mol+1).padStart(2,'0')+trans(' · Saved predictions',' · 저장된 예측값'):''
+ predictor.describe(sample&&loaded?trans('Example ','예시 ')+String(state.mol+1).padStart(2,'0')+trans(' · Saved predictions',' · 저장된 예측값'):'',!field.value.trim())
  el('sketch').setAttribute('aria-label',trans('2D molecular structure','2D 분자 구조'))
  plate.setAttribute('aria-label',trans('3D molecular structure · Drag to rotate, click an atom to select','3D 분자 구조 · 드래그로 회전, 클릭으로 원자 선택'))
  if(!molEditing&&!userMolecule&&field.value!==coords[state.mol].smiles)field.value=coords[state.mol].smiles
@@ -613,16 +627,16 @@ function molForm(){
  field.setAttribute('aria-invalid',String(molError))
  el('clear').setAttribute('aria-label',trans('Clear SMILES','SMILES 지우기'))
  el('clear').disabled=!field.value
- el('go').innerHTML=trans('Analyze','분석하기')+path('M3 10h14m-6-6 6 6-6 6',15)
- el('go').disabled=!!userMolecule?.pending
- el('go').hidden=!molEditing||!field.value.trim()
+ el('go').innerHTML=(predictor.busy?predictor.running():predictor.failed?predictor.retry():trans('Analyze','분석하기'))+path('M3 10h14m-6-6 6 6-6 6',15)
+ el('go').disabled=!!userMolecule?.pending||predictor.busy
+ el('go').hidden=!(predictor.busy||predictor.failed||molEditing&&!predictor.ready&&field.value.trim())
  molFiles.update()
  el('amount').textContent=(sample?trans('Example ','예시 ')+String(state.mol+1).padStart(2,'0')+' · ':'')+field.value.trim().length+trans(' characters','자')
  examples(el('example'),coords.map(m=>m.formula),state.ko)
  const fallback=onlyFlat()?trans('3D coordinates are unavailable for this input. Showing the 2D structure.','이 입력은 3D 좌표를 만들 수 없어 2D 구조로 표시합니다.'):''
  promptLine(el('notice'),molFeedback||fallback,molError)
- if(!sample)state.fullResults=false
- predictionMode(el,'link','select',sample,loaded,state.fullResults,trans,path)
+ if(!available&&!predictor.busy)state.fullResults=false
+ predictionMode(el,'link','select',available,loaded,state.fullResults,trans,path)
  const flat=dimension()===2
  el('facts').hidden=molEditing||(!sample&&!userMolecule?.facts)
  el('stage').hidden=flat||!has3D
@@ -649,12 +663,12 @@ function molForm(){
   el('formula').replaceChildren();el('mass').textContent=''
   el('no-3d').textContent=molEditing?trans('Enter SMILES or choose an example.','SMILES를 입력하거나 예시를 선택해 주세요.'):trans('Calculating 3D coordinates…','3D 좌표 계산 중…')
  }
- if(!sample){
+ if(molEditing)el('sketch').replaceChildren()
+ if(!available){
   el('highlights').replaceChildren()
-  if(molEditing){
-   el('sketch').replaceChildren()
-   el('absent').textContent=trans('No predictions to display.','표시할 예측값이 없습니다.')
-  }else unlinked(el('absent'),state.ko,false)
+  el('rows').replaceChildren()
+  if(!loaded)el('absent').textContent=catalogFailed?trans('Unable to read the prediction catalog.','예측 항목을 불러오지 못했습니다.'):trans('Loading tasks…','항목 불러오는 중…')
+  else if(!localInference)unlinked(el('absent'),state.ko,molEditing)
  }
 }
 function enteredMol(){
@@ -684,8 +698,6 @@ function overview(){
   el('sketch').innerHTML=molecules[state.mol][2]
   el('sketch').dataset.example=String(state.mol)
  }
- if(loaded&&state.fullResults)archive()
- else directMol.refresh()
  viewControls()
 }
 function viewControls(){
@@ -721,7 +733,7 @@ function list(){
 }
 function archive(){
  el('select').innerHTML='<span>'+specimenName(state.mol)+'</span><div class="arrows">'+arrows('move',state.mol,3)+'</div>'
- el('select').hidden=!!molFiles.row()
+ el('select').hidden=!!molFiles.row()||molEditing||!!userMolecule
  const options=o=>Object.entries(o).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')
  el('group').innerHTML=options({all:trans('All tasks','전체'),featured:trans('Overview','대표 항목'),property:trans('Properties','물성'),role:trans('Roles','역할·용도'),admet:'ADMET',target:trans('Target activity','표적 활성')})
  el('kind').innerHTML=options({all:trans('All results','전체 결과'),r:trans('Values','수치 예측'),c:trans('Decisions','판정 결과')})
@@ -735,8 +747,17 @@ function render(){
  el('lang').textContent=trans('한국어','English')
  molForm()
  if(!molEditing)userMolecule?enteredMol():overview()
- el('code').textContent=userMolecule||molEditing?trans('SMILES input','SMILES 입력'):specimenName(state.mol)+trans(' · Saved predictions',' · 저장된 예측값')
- el('version').textContent=userMolecule?.geometry&&userMolecule.supplied?trans('3D coordinates from file','첨부 파일의 3D 좌표'):userMolecule?.geometry?trans('Computed 3D conformer · OpenChemLib','계산된 3D 구조 · OpenChemLib'):userMolecule?trans('2D structure preview','2D 구조 미리보기'):molEditing?'ChemFacet SMILES':'ChemFacet SMILES · SAE　 /　2026.11.17'
+ if(localInference?predictor.ready:loaded&&!molEditing&&!userMolecule){
+  if(loaded&&state.fullResults)archive()
+  else directMol.refresh()
+ }
+ if(localInference){
+  el('code').textContent=predictor.badge()||'ChemFacet SMILES'
+  el('version').textContent=predictor.model||'ChemFacet SMILES'
+  return
+ }
+ el('code').textContent=userMolecule||molEditing||!loaded?trans('SMILES input','SMILES 입력'):specimenName(state.mol)+trans(' · Saved predictions',' · 저장된 예측값')
+ el('version').textContent=userMolecule?.geometry&&userMolecule.supplied?trans('3D coordinates from file','첨부 파일의 3D 좌표'):userMolecule?.geometry?trans('Computed 3D conformer · OpenChemLib','계산된 3D 구조 · OpenChemLib'):userMolecule?trans('2D structure preview','2D 구조 미리보기'):molEditing?'ChemFacet SMILES':savedModel(false)
 }
 function replaceData([ms,ts]){
  molecules=ms
@@ -787,7 +808,7 @@ root.addEventListener('click',e=>{
  if(focus)$(focus)?.focus({preventScroll:true})
  save()
 })
-replaceData(JSON.parse(el('fallback').textContent))
+molecules=JSON.parse(el('fallback').textContent)
 hub.pages[0]={root,restore,paint,read:()=>({...state,sample:!molEditing&&!userMolecule}),show(ko){state.ko=ko;render();grain();paint()},summary:()=>({input:'SMILES',example:molEditing||userMolecule?null:state.mol+1,view:'view',atom:!molEditing&&!userMolecule?state.atom+1:null,dimension:molEditing?null:dimension(),language:state.ko?'ko':'en',selectedTask:molEditing||userMolecule||!lookup.has(state.expand)?null:getName(lookup.get(state.expand))})}
 mountViewer(el('view'),el('expand'),viewControls)
 bindZoom(select,()=>canPaint()&&!drag,()=>state.zoom,z=>{state.zoom=z;viewControls()},1.6,paint)
@@ -813,7 +834,7 @@ async function unpack(){
  if(hydrated.length!==6766)throw Error('Task count')
  replaceData([molecules,hydrated]);loaded=true;render()
 }
-unpack().catch(()=>{el('version').textContent=trans('Offline preview · 6 tasks','대표 과제 6개 미리보기')})
+unpack().catch(()=>{catalogFailed=true;render()})
 /* mol:export:start */
 wireOutput(el,molFiles,trans,path,f=>{
  const at=f?.at??0
@@ -823,7 +844,7 @@ wireOutput(el,molFiles,trans,path,f=>{
   r.text=r.text.trim()
   if(!r.text)r.error=true
   if(r.error)continue
-  if(!f&&molEditing){
+  if(!f&&molEditing&&!predictor.ready){
    try{
     if(r.text.length>850||/[\s<>{}"'&]/.test(r.text))throw Error()
     if(window.OCL){
@@ -876,7 +897,9 @@ wireOutput(el,molFiles,trans,path,f=>{
  }
  return {mode:'mol',rows,at,picture,preferred:dimension()===3?'spatial':'flat',
   molecular:r=>{if(!r.molfile)structure(r);return exportMolfile(r,r.name,trans)},
-  tasks:loaded?records:[],filtered:loaded?matchedTasks():[],
+  live:localInference,
+  tasks:loaded&&(!localInference||predictor.ready)?records:[],
+  filtered:loaded&&(!localInference||predictor.ready)?matchedTasks():[],
   describe:(t,i)=>({name:getName(t),source:t[2],id:t[6]||t[0],result:molOutcome(t,i),score:direction(t)?sigmoid(rawMol(t,i)):null,unit:units(t)})}
 })
 /* mol:export:end */

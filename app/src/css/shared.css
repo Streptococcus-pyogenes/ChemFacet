@@ -875,3 +875,11 @@
  #cf-out .inputactions .sendfile,#cf-out .out-panel :is(button,select,.out-list label,.out-find input){min-height:44px}
 }
 /* attachments:end */
+
+#cf-out :is(#cm-functions,#cp-functions) .local-launch,
+#cf-out :is(#cm-functions,#cp-functions) .local-retry{
+ color:var(--ink);font:inherit;white-space:nowrap;text-decoration:underline;
+ text-decoration-color:var(--rule);text-underline-offset:.26em
+}
+#cf-out :is(#cm-functions,#cp-functions) .local-retry{margin-inline-start:14px;font-weight:500}
+#cf-out :is(#cm-functions,#cp-functions) :is(.local-retry,.local-launch):hover{text-decoration-color:currentColor}

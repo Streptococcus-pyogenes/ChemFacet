@@ -1,0 +1,5 @@
+numpy>=1.26
+rdkit>=2024.3
+safetensors>=0.4
+tokenizers>=0.20
+torch>=2.5

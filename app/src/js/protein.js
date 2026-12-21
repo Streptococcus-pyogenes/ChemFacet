@@ -196,6 +196,7 @@ function parsePositions(input){
 }
 function submitInput(show=true){
  const d=current()
+ if(!isXYZ()&&!d.dirty&&predictor.failed){predictor.clear();render();return}
  if(pairedNow()||!d.dirty||!d.text.trim())return
  d.note='';d.error=''
  try{
@@ -206,7 +207,7 @@ function submitInput(show=true){
   }else{
    const seq=parseSequence(d.text)
    found=structures.findIndex(s=>s.seq===seq)
-   if(found<0)custom={length:seq.length}
+   if(found<0)custom={length:seq.length,seq}
   }
   if(found>=0){
    const pos=state.sel
@@ -431,9 +432,14 @@ el('step').onclick=e=>{
  save()
 }
 new ResizeObserver(()=>{if(mapBox.clientWidth!==bandWidth)layoutMap()}).observe(mapBox)
+let catalogFailed=false
+const predictor=inferenceClient('protein',root,el,trans,next=>{records=next},()=>{
+ if(!isXYZ())render()
+})
 function inputForm(){
  const d=current(),xyz=isXYZ(),sample=savedIndex(d)!==null,ref=displayingReference()
  const p=structures[d.index],draw=hasStructure(),mode=state.input
+ if(!xyz)predictor.update(d.dirty?'':sample?p.seq:d.custom?.seq,loaded?records:[])
  root.dataset.input=mode
  el('struct-head').textContent=trans('Protein structure','단백질 구조')
  el('name').textContent=trans('Sequence map','서열 지도')
@@ -450,8 +456,11 @@ function inputForm(){
  el('amount').textContent=sample?example:isSource?size:xyz?trans('No coordinates','좌표 없음'):trans('No sequence','서열 없음')
  el('clear').setAttribute('aria-label',xyz?trans('Clear coordinates','좌표 지우기'):trans('Clear sequence','서열 지우기'))
  el('clear').disabled=!raw
- el('go').hidden=!d.dirty||!raw.trim()
- el('go').innerHTML=(xyz?trans('Show structure','구조 보기'):trans('Apply sequence','서열 적용'))+path('M3 10h14m-6-6 6 6-6 6',15)
+ const active=localInference&&!xyz
+ el('go').hidden=!(active&&(predictor.busy||predictor.failed)||d.dirty&&raw.trim())
+ el('go').disabled=active&&predictor.busy
+ const action=active?(predictor.busy?predictor.running():predictor.failed?predictor.retry():trans('Analyze','분석하기')):trans('Apply sequence','서열 적용')
+ el('go').innerHTML=(xyz?trans('Show structure','구조 보기'):action)+path('M3 10h14m-6-6 6 6-6 6',15)
  promptLine(el('notice'),isSource?d.error||d.note:'',isSource&&!!d.error)
  el('stage').hidden=$('.figtools').hidden=!draw
   expandControl(el('expand'),draw)
@@ -484,8 +493,8 @@ function inputForm(){
   close.innerHTML=path('M4 4l12 12M16 4 4 16',16)
   close.setAttribute('aria-label',structure?trans('Close structure','구조 닫기'):trans('Close sequence map','서열 지도 닫기'))
  }
- const available=!xyz&&sample
- if(!available)state.fullResults=false
+ const available=!xyz&&(localInference?predictor.ready:sample&&loaded)
+ if(!available&&(xyz||!predictor.busy))state.fullResults=false
  predictionMode(el,'browse','sub',available,loaded,state.fullResults,trans,path)
  root.querySelector('[data-mode=ribbon]').disabled=!sample
 }
@@ -774,16 +783,18 @@ function control(){
 function overview(){
  const p=structures[state.mol],xyz=isXYZ(),d=current(),sample=savedIndex(d)!==null
  el('predict').textContent=hub.prediction(1,state.ko)
- el('basis').textContent=xyz?trans('Structure-based','구조 기반'):sample?trans('Saved sequence predictions','서열 기반 · 저장된 예측값'):trans('Sequence-based','서열 기반')
- if(!xyz&&sample){
-  if(!loaded)el('picks').textContent=trans('Loading results…','예측값 불러오는 중…')
-  else if(state.fullResults)resultList()
+ if(xyz)el('basis').textContent=trans('Structure-based','구조 기반')
+ else predictor.describe(sample&&loaded?trans('Saved sequence predictions','서열 기반 · 저장된 예측값'):'',d.dirty&&!d.text.trim())
+ if(!xyz&&(localInference?predictor.ready:sample&&loaded)){
+  if(state.fullResults)resultList()
   else directProtein.refresh()
  }
  else{
   el('picks').replaceChildren()
+  el('rows').replaceChildren()
   if(xyz)el('absent').textContent=trans('The structure-based function prediction model is not connected yet.','구조 기반 기능 예측 모델이 아직 연결되지 않았습니다.')
-  else unlinked(el('absent'),state.ko,d.dirty&&!d.text.trim())
+  else if(!loaded)el('absent').textContent=catalogFailed?trans('Unable to read the prediction catalog.','예측 항목을 불러오지 못했습니다.'):trans('Loading tasks…','항목 불러오는 중…')
+  else if(!localInference)unlinked(el('absent'),state.ko,d.dirty&&!d.text.trim())
  }
  if(hasMap()){
   renderMap()
@@ -839,15 +850,16 @@ const protCategory=r=>r[9]==='Solubility'?trans('Physical property','물리적 �
 const unitLookup={'fraction':'%','C':'°C','ug/ml':'µg/mL','uM':'µM','pH_unit':'','h^-1':'h⁻¹','source_kcal_per_mol':'kcal/mol'}
 const punit=r=>unitLookup[r[11]]??(r[11].startsWith('source_')?'':r[11])
 const groupLabels=()=>({all:trans('All results','전체 결과'),picks:trans('Overview','대표 항목'),regression:trans('Values','수치 예측'),binary:trans('All O/X','O/X 전체'),explicit_pn:trans('Standard classification','일반 분류'),positive_unlabeled:trans('PU classification','PU 분류')})
-const proteinScore=(r,i)=>r[3]==='positive_unlabeled'?sigmoid(r[4][i]):r[4][i]
+const rawProtein=(r,i)=>localInference?r.liveValue:r[4][i]
+const proteinScore=(r,i)=>sigmoid(rawProtein(r,i))
 function proteinResult(r,i){
- const v=r[4][i]
+ const v=rawProtein(r,i)
  if(r[3]==='regression'){
   const unit=r[11]
   if((['ppm','fraction','%','h','min','ug/ml','uM','nm','h^-1'].includes(unit)&&v<0)||(unit==='fraction'&&v>1)||(unit==='%'&&v>100))return outcome(trans('Out of range','범위 밖'),'','relative')
   return outcome(number(unit==='fraction'?100*v:v,unit==='fraction'?1:Math.abs(v)<.1?3:2),punit(r))
  }
- return binaryResult(proteinScore(r,i),trans)
+ return binaryResult(v,trans)
 }
 function protMeaning(r){
  if(r.definition)return r.definition[state.ko?0:1]
@@ -899,12 +911,12 @@ function proteinReading(r,i){
  return yes?trans('The model assigned this protein to “'+name+'”.','모델은 이 단백질이 ‘'+name+'’ 항목에 해당한다고 예측했습니다.'):trans('The model did not assign this protein to “'+name+'”.','모델은 이 단백질을 ‘'+name+'’ 항목으로 분류하지 않았습니다.')
 }
 function detail(r){
- const i=state.mol,v=r[4][i],facts=[],name=titleFor(r),english=known[r[0]]?.[0]||r[7]
+ const i=state.mol,v=rawProtein(r,i),facts=[],name=titleFor(r),english=known[r[0]]?.[0]||r[7]
  const pu=r[3]==='positive_unlabeled',reg=r[3]==='regression'
  let note='',extra=r[10]
  if(!reg){
   facts.push([trans('Sigmoid score','시그모이드 점수'),modelScore(proteinScore(r,i))])
-  if(pu)facts.push([trans('Logit','로짓'),prettyRaw(v,8)])
+  facts.push([trans('Logit','로짓'),prettyRaw(v,8)])
   note=scoreNotice(trans)
   if(pu)note+=trans(' The model learned from recorded positives and unlabelled examples.',' 특성이 기록된 사례와 미기록 사례를 이용해 학습했습니다.')
   else if(r[1].startsWith('GO:'))note+=trans(' Negatives were explicitly marked as absent.',' 음성은 해당 기능이나 위치가 아니라고 명시된 사례만 포함합니다.')
@@ -915,7 +927,7 @@ function detail(r){
  if(r[10]?.startsWith('CATH parent'))extra=trans('The parent topology is shown because the superfamily has no recorded name.','이 상위군의 이름이 없어 한 단계 위의 구조 이름으로 표시했습니다.')
  if(r[2]==='OrthoDB')extra=trans('The group is unnamed, so its broader category is shown.','상세 그룹명이 확인되지 않아 상위 분류를 표시했습니다.')
  const source=r[2]==='CAFA5'&&!pu?trans('GO combined · CAFA5 and others','GO 통합 · CAFA5 등'):provider(r)
- return explanation({protein:true,name,english,meaning:protMeaning(r),interpret:proteinReading(r,i),extra,facts,note,source,id:r[1],index:r[0],test:r.test,mode:pu?'pu':reg?'reg':'binary',errUnit:['fraction','%'].includes(r[11])?'%p':punit(r),errScale:r[11]==='fraction'?100:1},trans)
+ return explanation({protein:true,model:r.model,name,english,meaning:protMeaning(r),interpret:proteinReading(r,i),extra,facts,note,source,id:r[1],index:r[0],test:r.test,mode:pu?'pu':reg?'reg':'binary',errUnit:['fraction','%'].includes(r[11])?'%p':punit(r),errScale:r[11]==='fraction'?100:1},trans)
 }
 function rowFor(r,main,index){
  const open=state.open===r[0],key=main?' data-ordinal="'+index+'"':''
@@ -952,7 +964,7 @@ function sources(){
 }
 function resultList(){
  el('sub').innerHTML='<span>'+sampleTag(state.mol)+'</span><div class="arrows">'+arrows('move',state.mol,3)+'</div>'
- el('sub').hidden=!!protFiles.row()
+ el('sub').hidden=!!protFiles.row()||!pairedNow()
  el('group').innerHTML=Object.entries(groupLabels()).map(([k,v])=>'<option value="'+k+'">'+v+' ('+n(records.filter(r=>byGroup(r,k)).length)+')</option>').join('')
  el('group').value=state.group;el('search').value=state.q
  el('search').placeholder=trans('Search names, sources or IDs','항목명, 출처 또는 ID 검색')
@@ -966,7 +978,8 @@ function render(){
  lastHover=null
  overview()
  const fresh=current().dirty||current().custom
- if(hasStructure()&&!fresh)el('code').textContent='ChemFacet Protein'
+ if(localInference&&!isXYZ())el('code').textContent=predictor.model||'ChemFacet Protein'
+ else if(hasStructure()&&!fresh)el('code').textContent='ChemFacet Protein'
  else el('code').textContent=isXYZ()?(fresh?trans('Cα coordinates · Input','Cα 좌표 · 직접 입력'):trans('Reference structure','참조 구조')+'　·　RCSB PDB'):fresh?'ChemFacet Protein':trans('Example · Saved sequence predictions','예시 · 저장된 서열 기반 예측값')+'　·　ChemFacet Protein'
 }
 function save(){hub.save()}
@@ -1047,6 +1060,7 @@ async function loadPanel(){
  rows.sort((a,b)=>(rank.get(a[0])??999)-(rank.get(b[0])??999))
  records=rows.map((r,i)=>{
   const row=[...r.slice(0,6),i,...r.slice(6)]
+  row.slot=r.slot
   row.test=r.test
   row.definition=r.definition
   row.indexText=normalizedQuery([r[0],r[1],r[2],r[3],...r.slice(6),titleFor(row),provider(row),pcategories[row[9]],...known[r[0]]||[],({regression:'회귀 수치',positive_unlabeled:'PU 분류 판정 O/X',explicit_pn:'일반 분류 판정 O/X'})[r[3]]||''].join(' '))
@@ -1055,7 +1069,7 @@ async function loadPanel(){
  loaded=true
  render()
 }
-loadPanel().catch(()=>{el('picks').textContent=trans('Unable to read predictions','예측값을 불러오지 못했습니다')})
+loadPanel().catch(()=>{catalogFailed=true;render()})
 /* prot:export:start */
 wireOutput(el,protFiles,trans,path,f=>{
  const xyz=isXYZ(),mode=state.input,at=f?.at??0,rot=state.rot.slice(),shape=state.mode
@@ -1087,7 +1101,9 @@ wireOutput(el,protFiles,trans,path,f=>{
   return canvas
  }
  return {mode,at,rows,picture,preferred:xyz?'trace':'map',
-  tasks:!xyz&&loaded?records:[],filtered:!xyz&&loaded?matchedTasks():[],
+  live:localInference&&!xyz,
+  tasks:!xyz&&loaded&&(!localInference||predictor.ready)?records:[],
+  filtered:!xyz&&loaded&&(!localInference||predictor.ready)?matchedTasks():[],
   describe:(t,i)=>({name:titleFor(t),source:provider(t),id:t[1],result:proteinResult(t,i),score:t[3]!=='regression'?proteinScore(t,i):null,unit:punit(t)})}
 })
 /* prot:export:end */

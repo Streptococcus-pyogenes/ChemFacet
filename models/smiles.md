@@ -31,8 +31,8 @@ Each epoch samples one randomized SMILES view per source row. If the new spellin
 
 ## From tokens to properties
 
-The saved examples use 768 features per token from block 9. A trained SAE expands each token to 32,768 coordinates and keeps up to 64 positive activations. A maximum over tokens, excluding the end token, gives a single vector for each molecule.
+The app takes 768 features per token from block 9. A fixed random projection with seed 20261210 expands each normalized token to 32,768 coordinates. It keeps up to 64 positive activations per token and pools their maxima across the molecule, excluding the end token. Each linear predictor reads this pooled vector.
 
-The prototype lists 2,353 classification tasks and 4,413 regressions. The [downstream comparison](../README.md#downstream-experiments) also evaluates the original features and a random projection.
+The prototype lists 2,353 classification tasks and 4,413 regressions. The [downstream comparison](../README.md#downstream-experiments) also evaluates the original features and a trained sparse autoencoder.
 
 [Protein sequence model](protein.md) · [Structure encoder](structure.md) · [All training curves](../README.md#training-loss)

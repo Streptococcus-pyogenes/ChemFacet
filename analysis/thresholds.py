@@ -1,61 +1,64 @@
-"""Reproduce the threshold comparison from per-task test confusion counts."""
+"""Check the released classifier results and summarize held-out scores at 0.5."""
 
 import csv
+import gzip
+import math
+from collections import defaultdict
 from pathlib import Path
 from statistics import mean
 
 
-COUNT_FIELDS = ("tp", "fp", "fn", "tn")
+ROOT = Path(__file__).resolve().parents[1]
+FIELDS = ("tp", "fp", "fn", "tn")
+METRICS = ("precision", "recall", "f1")
+PANELS = {"SMILES": 2353, "Protein PN": 268, "Protein PU": 1107, "Pair PU": 2}
 
 
-def counts(row, policy):
-    values = tuple(int(row[f"{policy}_{field}"]) for field in COUNT_FIELDS)
-    if min(values) < 0 or not sum(values):
-        raise ValueError(f"Invalid counts for task {row['task']}")
-    return values
-
-
-def metrics(confusion):
-    """Use zero for undefined ratios, including precision with no positive calls."""
-    tp, fp, fn, _ = confusion
-    precision = tp / (tp + fp) if tp + fp else 0.0
-    recall = tp / (tp + fn) if tp + fn else 0.0
-    f1 = 2 * tp / (2 * tp + fp + fn) if 2 * tp + fp + fn else 0.0
-    return precision, recall, f1
+def metrics(counts):
+    """Return missing values for undefined ratios, including precision with no calls."""
+    tp, fp, fn, _ = counts
+    return (tp / (tp + fp) if tp + fp else None,
+            tp / (tp + fn) if tp + fn else None,
+            2 * tp / (2 * tp + fp + fn) if 2 * tp + fp + fn else None)
 
 
 def summarize(rows):
-    task_metrics = [metrics(row) for row in rows]
-    macro = tuple(mean(column) for column in zip(*task_metrics))
-    pooled = metrics(tuple(sum(column) for column in zip(*rows)))
-    return macro, pooled
-
-
-def read_panels(path):
-    panels = {}
-    seen = set()
-    with path.open(newline="", encoding="utf-8") as src:
-        for row in csv.DictReader(src):
-            key = row["panel"], row["task"]
-            if key in seen:
-                raise ValueError(f"Duplicate task {key}")
-            seen.add(key)
-            fixed, tuned = counts(row, "fixed"), counts(row, "tuned")
-            if (sum(fixed) != sum(tuned) or
-                    fixed[0] + fixed[2] != tuned[0] + tuned[2]):
-                raise ValueError(f"Test population mismatch for {key}")
-            panels.setdefault(row["panel"], []).append((fixed, tuned))
-    return panels
+    columns = list(zip(*(metrics(row) for row in rows)))
+    macro = [mean(x for x in col if x is not None) for col in columns]
+    pooled = metrics([sum(col) for col in zip(*rows)])
+    return len(rows), sum(x is not None for x in columns[0]), *macro, pooled[2]
 
 
 def main():
-    panels = read_panels(Path(__file__).with_name("counts.csv"))
-    print("Panel     Tasks   Policy   Precision   Recall   Macro F1   Pooled F1")
-    for panel, pairs in panels.items():
-        for policy, rows in zip(("0.5", "tuned"), zip(*pairs)):
-            (precision, recall, f1), (_, _, pooled) = summarize(rows)
-            print(f"{panel:<9} {len(pairs):>5}   {policy:<5}    {precision:>8.4f}"
-                  f"   {recall:.4f}     {f1:.4f}      {pooled:.4f}")
+    with gzip.open(ROOT / "results/seed-20261210.csv.gz", "rt", encoding="utf8", newline="") as f:
+        records = list(csv.DictReader(f))
+    index = {(r["domain"], r["task_id"]): r for r in records if r["metric"] in ("ap", "annotation_ap")}
+    if len(records) != 9011 or len(index) != sum(PANELS.values()):
+        raise ValueError("Unexpected task catalog.")
+    panels = defaultdict(list)
+    with (ROOT / "analysis/counts.csv").open(encoding="utf8", newline="") as f:
+        for row in csv.DictReader(f):
+            key = row["domain"], row["task_id"]
+            ref = index.pop(key)
+            counts = tuple(int(row[field]) for field in FIELDS)
+            if (min(counts) < 0 or sum(counts) != int(ref["test_n"])
+                    or any(row[k] != ref[k] for k in FIELDS)
+                    or float(ref["threshold_probability"]) != 0.5 or float(ref["threshold_score"]) != 0):
+                raise ValueError(f"Invalid cutoff or counts for {key}")
+            for field, expected in zip(METRICS, metrics(counts)):
+                actual = ref[field]
+                if (expected is None and actual) or (expected is not None and
+                        (not actual or not math.isclose(float(actual), expected, abs_tol=1e-12))):
+                    raise ValueError(f"Incorrect {field} for {key}")
+            panel = ("SMILES" if key[0] == "smiles" else "Pair PU" if ref["paired"] == "True"
+                     else "Protein PU" if ref["metric"] == "annotation_ap" else "Protein PN")
+            panels[panel].append(counts)
+    if index or {p: len(rows) for p, rows in panels.items()} != PANELS:
+        raise ValueError("Incomplete or inconsistent test counts.")
+    print("Panel        Tasks   P defined   Precision   Recall   Macro F1   Pooled F1")
+    for name in PANELS:
+        n, defined, pr, rec, f1, pooled = summarize(panels[name])
+        print(f"{name:12} {n:5d} {defined:11d} {pr:11.4f} {rec:8.4f} {f1:10.4f} {pooled:11.4f}")
 
 
 if __name__ == "__main__":

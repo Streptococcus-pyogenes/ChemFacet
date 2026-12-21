@@ -58,18 +58,26 @@
     "sha256": "b3a7c7542112f3f2e3615cecd5e0d1251f1879a2787322ebbfbbf1913e4d68c6"
   },
   {
-    "file": "heads-protein-pure-20261210-01.zip",
-    "size": 275167506,
-    "sha256": "64a70e8361dffb4dd382157e2fd30895e5c40354ca484aae2745d2c59ba578ea",
+    "file": "heads-protein-pure-20261210-01-p05.zip",
+    "size": 275164191,
+    "sha256": "67ce8ffda02ea61dfa298b397c3174ac6c315109b909d3a405aa648f46c994fb",
     "files": 2245,
-    "source": "analysis/chemfm-ai-pipeline/random_topk_pure_v1_20261216/protein/cpu_probes/seed_20261210"
+    "source": "analysis/chemfm-ai-pipeline/random_topk_pure_v1_20261216/protein/cpu_probes/seed_20261210",
+    "release": "v0.1.1",
+    "classifiers": 1377,
+    "threshold_probability": 0.5,
+    "threshold_score": 0.0
   },
   {
-    "file": "heads-smiles-pure-20261210-01.zip",
-    "size": 810419642,
-    "sha256": "49993b238395abe51003de1fe39972df9809720a3012bdb2ebc59813a0627000",
+    "file": "heads-smiles-pure-20261210-01-p05.zip",
+    "size": 810407520,
+    "sha256": "1999a92799d8c75de5739bb629fe02bbcd1cd1a135bab8903705d9cfc0af4c87",
     "files": 3289,
-    "source": "analysis/chemfm-ai-pipeline/random_topk_pure_v1_20261216/smiles/cpu_probes/seed_20261210"
+    "source": "analysis/chemfm-ai-pipeline/random_topk_pure_v1_20261216/smiles/cpu_probes/seed_20261210",
+    "release": "v0.1.1",
+    "classifiers": 2341,
+    "threshold_probability": 0.5,
+    "threshold_score": 0.0
   },
   {
     "file": "heads-smiles-pure-20261210-02.zip",
@@ -79,11 +87,15 @@
     "source": "analysis/chemfm-ai-pipeline/random_topk_pure_v1_20261216/smiles/cpu_probes/seed_20261210"
   },
   {
-    "file": "heads-smiles-pure-20261210-03.zip",
-    "size": 24880603,
-    "sha256": "fb08f8b464079d8f3a2fb3df79b6b72038f6c46b2204b878a5a3a2f4afcaa35a",
+    "file": "heads-smiles-pure-20261210-03-p05.zip",
+    "size": 24880461,
+    "sha256": "230e8f51135717b8f5072f822d8ec755b097361ade42dd10c7b41e017c3c1bff",
     "files": 104,
-    "source": "analysis/chemfm-ai-pipeline/random_topk_pure_v1_20261216/smiles/cpu_probes/seed_20261210"
+    "source": "analysis/chemfm-ai-pipeline/random_topk_pure_v1_20261216/smiles/cpu_probes/seed_20261210",
+    "release": "v0.1.1",
+    "classifiers": 12,
+    "threshold_probability": 0.5,
+    "threshold_score": 0.0
   },
   {
     "file": "heads-smiles-pure-20261210-04.zip",

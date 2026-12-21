@@ -1,47 +1,30 @@
 # What changes when every classifier uses 0.5?
 
-The prototype displays a positive call when the sigmoid score reaches **0.5**. A score of 0.8 is a model output. Interpreting it as an 80% probability would require a separate calibration study.
+The app reports **O** for a sigmoid score of **0.5 or higher** and **X** below it. Equivalently, a logit of zero belongs to O. This rule also determines the held-out results for every released classifier. A sigmoid score of 0.8 is an uncalibrated model output. Interpreting it as an 80% probability would require a separate calibration study.
 
-I compared the fixed rule with choosing a separate threshold for each task. For both policies, I kept the model and test examples fixed. Only the conversion from a continuous score to a binary call changed.
+## Test results for the released predictors
 
-## Results on the test splits
+The 3,730 classifiers share one cutoff. Each task has its own linear weights on the frozen layer 9 Pure Random Top-K representation, seed 20261210. The table covers 31,452,364 task–example decisions. A molecule or protein can appear in more than one task.
 
-![Tuning lowered mean precision and raised mean recall in both panels. The horizontal axis runs from 0.5 to 0.9.](../assets/precision-recall.svg)
+| Panel | Tasks | Tasks with defined precision | Mean precision | Mean recall | Macro F1 | Pooled F1 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| SMILES | 2,353 | 2,258 | 0.7817 | 0.5833 | 0.6102 | 0.6683 |
+| Protein, explicit positive and negative labels | 268 | 264 | 0.7808 | 0.6668 | 0.6888 | 0.7983 |
+| Protein, positive–unlabeled | 1,107 | 1,092 | 0.6401 | 0.7765 | 0.6362 | 0.5665 |
+| Protein pairs, positive–unlabeled | 2 | 2 | 0.1174 | 0.9980 | 0.2100 | 0.2118 |
 
-| Panel | Policy | Mean precision | Mean recall | Macro F1 | Pooled F1 |
-|---|---|---:|---:|---:|---:|
-| SMILES · 2,353 tasks | Fixed at 0.5 | 0.7386 | 0.5899 | 0.6149 | 0.6710 |
-| SMILES · 2,353 tasks | Tuned | 0.6521 | 0.7275 | 0.6744 | 0.6252 |
-| Protein · 268 tasks | Fixed at 0.5 | 0.7692 | 0.6668 | 0.6888 | 0.7983 |
-| Protein · 268 tasks | Tuned | 0.7217 | 0.8413 | 0.7593 | 0.8030 |
+Precision is undefined for the 114 tasks with no positive calls. Mean precision omits those tasks. Recall and F1 include them because every test set has at least one recorded positive. **Macro F1** gives each task equal weight. **Pooled F1** adds the confusion counts before computing F1, so tasks with larger test sets carry more weight.
 
-### Why did the molecular results move in opposite directions?
+## Reading the labels
 
-**Macro F1** gives each task one vote. Tuning helped 1,618 molecular tasks, hurt 573 and left 162 unchanged. The mean improved by 0.0595.
+The molecular panel includes 2,217 source-labeled tasks and 136 annotation controls. Protein PN tasks have explicit positive and negative labels. For positive–unlabeled (PU) tasks and annotation controls, the comparison is between recorded and unrecorded examples in the test sample. A missing annotation may conceal a true positive.
 
-**Pooled F1** sums the confusion counts first. Here the tuned thresholds recovered 176,686 additional positives and added 514,585 false positives. Tasks with many decisions can move this result considerably. Pooled F1 fell by 0.0458.
-
-The prototype uses a common cutoff so a reader can see how the displayed score maps to the call. Fixed thresholds gave higher mean precision in these panels. Tuned thresholds gave higher mean recall. For a real screening decision, the relative cost of missed positives and unnecessary follow-up matters.
-
-## Evaluation design
-
-- **Selection.** For each task, the tuned policy used the threshold with the highest validation F1, choosing the larger threshold in a tie. Test labels were reserved for evaluation.
-- **Molecules.** The analysis used a scaffold split and sparse autoencoder features. The full panel includes tasks with single-class splits and proxy labels. In the stricter 2,307-task subset, macro F1 rose from 0.6099 to 0.6702.
-- **Proteins.** The analysis used a sequence-cluster split, random Top-K features from one seed and tasks with explicit positive and negative labels. The positive–unlabeled and regression panels are excluded.
-- **Averaging.** Precision and recall are unweighted means across tasks. The calculation assigns zero to ratios with zero denominators.
+The two protein-pair classifiers illustrate the tradeoff. At this cutoff they recover nearly every recorded pair and also flag most of the unrecorded pairs. Their results are reported separately because the app accepts one protein sequence at a time.
 
 ## Reproduction
 
-Run `python analysis/thresholds.py` from the [repository root](../README.md).
+Run `python analysis/thresholds.py` from the [repository root](../README.md). The script uses the standard library. It matches [confusion counts](../analysis/counts.csv) to the [released scores](../results/seed-20261210.csv.gz) by domain and task ID, checks the test sizes and cutoffs, verifies each metric and prints the table above.
 
-```text
-Panel     Tasks   Policy   Precision   Recall   Macro F1   Pooled F1
-SMILES     2353   0.5        0.7386   0.5899     0.6149      0.6710
-SMILES     2353   tuned      0.6521   0.7275     0.6744      0.6252
-Protein     268   0.5        0.7692   0.6668     0.6888      0.7983
-Protein     268   tuned      0.7217   0.8413     0.7593      0.8030
-```
-
-Each row of [counts.csv](../analysis/counts.csv) identifies a task by a panel-local number and supplies true positives, false positives, false negatives and true negatives under both policies. The [script](../analysis/thresholds.py) checks that the number of examples and positives stays constant across the two policies. These counts reproduce the main table. Repeating the threshold search or the stricter subset analysis would require additional data.
+AP and AUROC use the original continuous rankings. The fixed-cutoff counts use the held-out logits for the exported predictors. Replaying exported weights at their stored precision can yield small differences in the ordering of nearly tied scores. The regression tasks have no decision cutoff.
 
 [Back to ChemFacet](../README.md)

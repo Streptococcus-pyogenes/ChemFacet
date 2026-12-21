@@ -76,11 +76,11 @@ function* predictionTable(mode,items,tasks,tr,describe){
   tr('Test cases','테스트 건수'),tr('Test F1','테스트 F1'),tr('Test precision','테스트 정밀도'),
   tr('Test recall','테스트 재현율'),tr('Test AP','테스트 AP'),tr('Test AUROC','테스트 AUROC'),
   tr('Test R²','테스트 R²'),tr('Test MAE','테스트 MAE'),tr('Test RMSE','테스트 RMSE'),
-  tr('Error unit','오차 단위')
+  tr('Error unit','오차 단위'),tr('Sigmoid cutoff','시그모이드 임계값'),tr('Model','모델')
  ]
  const num=(v,f=1)=>Number.isFinite(v)?v*f:null
  for(const item of items){
-  const i=item.sample
+  const i=localInference?0:item.sample
   if(!Number.isInteger(i)||i<0||i>2)continue
   for(const t of tasks){
    const {name,source,id,result,score,unit=result.unit}=describe(t,i)
@@ -89,14 +89,14 @@ function* predictionTable(mode,items,tasks,tr,describe){
    const type=reg?tr('Regression','회귀'):pu?tr('PU classification','PU 분류'):
     mol&&t[10]&8?tr('Recorded vs unlabelled','기록·미기록 분류'):
     mol&&t[10]&4?tr('Source labels 1/0','원본 라벨 1/0 분류'):tr('Classification','분류')
-   const raw=t[mol?5:4][i],fraction=reg&&!mol&&t[11]==='fraction',scale=fraction?100:1
+   const raw=localInference?t.liveValue:t[mol?5:4][i],fraction=reg&&!mol&&t[11]==='fraction',scale=fraction?100:1
    const [,,n,,f1,pr,rec,ap,roc,r2,mae,rmse]=t.test||[]
    const value=binary||result.cls==='relative'?result.text:num(raw,scale)
    yield [
     item.index+1,item.name,name,value,reg?unit:null,binary?num(score):null,
     source,id,type,reg?num(raw):null,reg?(fraction?'fraction':unit):null,
-    binary&&(mol||pu)?num(raw):null,num(n),num(f1),num(pr),num(rec),num(ap),pu?null:num(roc),
-    num(r2),num(mae,scale),num(rmse,scale),reg?(unit==='%'?'%p':unit):null
+    binary?num(raw):null,num(n),num(f1),num(pr),num(rec),num(ap),pu?null:num(roc),
+    num(r2),num(mae,scale),num(rmse,scale),reg?(unit==='%'?'%p':unit):null,binary?0.5:null,t.model||savedModel(!mol)
    ]
   }
  }
@@ -240,7 +240,7 @@ async function prepareOutput(job,items,kind,ext,tasks,tr,progress){
   const rows=predictionTable(job.mode,items,tasks,tr,job.describe)
   return ext==='xlsx'?exportBook(rows):csvRows(rows)
  }
- if(kind==='info')return csvRows([['record','name','type','status','formula','mass_g_mol','amino_acids','ca_points'],...items.map(r=>[r.index+1,r.name,job.mode,r.error?String(r.error):r.sample!=null&&job.tasks.length?'Saved example':'Input summary',r.info?.[0],r.info?.[1],r.seq?.length,r.points?.length])])
+ if(kind==='info')return csvRows([['record','name','type','status','formula','mass_g_mol','amino_acids','ca_points'],...items.map(r=>[r.index+1,r.name,job.mode,r.error?String(r.error):job.live&&r.index===job.at&&job.tasks.length?'Local prediction':!job.live&&r.sample!=null&&job.tasks.length?'Saved example':'Input summary',r.info?.[0],r.info?.[1],r.seq?.length,r.points?.length])])
  if(kind==='smiles'){
   if(ext==='csv')return csvRows([['name','smiles'],...items.map(r=>[r.name,r.text])])
   return items.map(r=>r.text+(ext==='smi'?'\t'+fileTitle(r):'')).join('\n')+'\n'
@@ -325,7 +325,7 @@ function wireOutput(el,files,tr,path,prepare){
    def('trace',tr('3D structure image','3D 구조 이미지'),'png svg',r=>!!r.points)
   ]
   if(context.preferred===images[1][0])images.reverse()
-  data.push(...images,def('results',known?tr('Properties & activity','물성·활성 예측'):tr('Function predictions','기능 예측'),'csv xlsx',r=>context.tasks.length&&r.sample!=null))
+  data.push(...images,def('results',known?tr('Properties & activity','물성·활성 예측'):tr('Function predictions','기능 예측'),'csv xlsx',r=>context.tasks.length&&(context.live?r.index===context.at:r.sample!=null)))
   if(file)data.push(def('info',tr('Input summary','입력 요약'),'csv',()=>true))
   return data.filter(([key,,,ok])=>rows.some(r=>(!r.error||key==='info')&&ok(r)))
  }
@@ -342,7 +342,7 @@ function wireOutput(el,files,tr,path,prepare){
   const unit=tr(n===1?' record':' records','개 항목')
   const info=[]
   if(kind==='coords')info.push(tr('Cα coordinates only.','Cα 좌표만 저장됩니다.'))
-  if(kind==='results')info.push(tr('Saved predictions with test metrics.','저장된 예측값과 테스트 성능이 포함됩니다.'))
+  if(kind==='results')info.push(context.live?tr('Local predictions for the current record with available test metrics.','현재 선택한 항목의 로컬 예측값과 확인된 테스트 성능이 포함됩니다.'):tr('Saved predictions with test metrics.','저장된 예측값과 테스트 성능이 포함됩니다.'))
   if(ext==='svg'&&(kind==='trace'||kind==='spatial'))info.push(tr('SVG includes a raster 3D view.','SVG 안에 3D 렌더링 이미지를 담습니다.'))
   if(zip)info.push(tr('Individual files in a ZIP archive.','항목별 파일을 ZIP으로 묶습니다.'))
   if(multi)info.push(tr(count(context.rows.length-counts)+' unavailable records excluded.',count(context.rows.length-counts)+'개 항목은 데이터가 없어 제외됩니다.'))

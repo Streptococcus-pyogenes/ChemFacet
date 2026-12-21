@@ -1,12 +1,18 @@
-"""Per-task linear fitting for the final Random Top-K feature matrices."""
+"""Per-task linear fitting for the final Random Top-K feature matrices.
+
+Calibration AP selects the regularization strength. All binary decisions use
+sigmoid(logit) >= 0.5, including retrieval of recorded labels in PU tasks.
+"""
 import math
 import numpy as np
 from scipy import linalg, optimize, sparse, special
 from scipy.sparse.linalg import LinearOperator, cg
-from sklearn.metrics import average_precision_score, precision_recall_curve, roc_auc_score
+from sklearn.metrics import average_precision_score
 
 LOGISTIC_GRID = (10., 1., .1, .01, .001, .0001, .00001, .000001)
 RIDGE_GRID = (1000., 100., 10., 1., .1, .01, .001, .0001)
+THRESHOLD_SCORE = 0.0
+THRESHOLD_PROBABILITY = 0.5
 
 
 def grouped_ranking(y, scores):
@@ -55,9 +61,9 @@ def counts_at_mask(y, selected):
     assert y.shape == selected.shape
     positive, matched = int(y.sum()), int(selected.sum())
     tp = int(np.count_nonzero(y & selected))
-    precision = tp / matched if matched else 0.0
-    recall = tp / positive if positive else 0.0
-    f1 = 2 * tp / (positive + matched) if positive + matched else 0.0
+    precision = tp / matched if matched else None
+    recall = tp / positive if positive else None
+    f1 = 2 * tp / (positive + matched) if positive + matched else None
     return {
         "observed_positive_n": positive,
         "selected_n": matched,
@@ -71,22 +77,34 @@ def counts_at_mask(y, selected):
 
 
 def calibration_f1_threshold(y, scores):
-    y, thresholds, counts, tp = grouped_ranking(y, scores)
-    positive = int(y.sum())
-    if not positive:
-        return {
-            "threshold": None,
-            "selection_status": "no_calibration_positives_predict_none",
-            **counts_at_mask(y, np.zeros(len(y), dtype=bool)),
-        }
-    f1 = 2 * tp / (positive + counts)
-    # np.argmax chooses the highest threshold when multiple steps tie.
-    ix = int(np.argmax(f1))
-    threshold = float(thresholds[ix])
+    """Retain the original API and report calibration F1 at the fixed cutoff."""
     return {
-        "threshold": threshold,
-        "selection_status": "maximum_calibration_f1_highest_threshold_on_ties",
-        **counts_at_mask(y, np.asarray(scores) >= threshold),
+        "threshold": THRESHOLD_SCORE,
+        "selection_status": "fixed_sigmoid_0.5",
+        **counts_at_mask(y, np.asarray(scores) >= THRESHOLD_SCORE),
+    }
+
+
+def _binary_report(ycal, calibration, ytest, prediction, calibration_ap, *, annotation=False):
+    """PU scores compare observed positives to unlabelled cases, including for AUROC."""
+    key = "annotation_ap" if annotation else "ap"
+    rank = ranking_metrics(ytest, prediction)
+    # Compare logits directly to preserve the sign of scores very close to zero.
+    counts = counts_at_mask(ytest, np.asarray(prediction) >= THRESHOLD_SCORE)
+    return {
+        "calibration": {
+            key: calibration_ap,
+            "f1": calibration_f1_threshold(ycal, calibration)["f1"],
+            "threshold_score": THRESHOLD_SCORE,
+            "threshold_probability": THRESHOLD_PROBABILITY,
+        },
+        "test": {
+            key: rank["observed_annotation_average_precision"],
+            "auroc": rank["observed_annotation_auroc"],
+            "f1": counts["f1"],
+            "precision": counts["annotation_precision"],
+            "recall": counts["recall"],
+        },
     }
 
 
@@ -192,19 +210,11 @@ def smiles_logistic(blocks, labels, progress=None, normalization=None):
         if best is None or (ap is not None and (best[0] is None or ap > best[0])):
             best = (ap, lam, w.copy(), intercept, cal_pred)
     ap, chosen, w, intercept, calibration = best
-    threshold = calibration_f1_threshold(ycal, calibration)["threshold"]
     prediction = xtest @ w + intercept
-    rank = ranking_metrics(ytest, prediction)
-    selected = prediction >= threshold if threshold is not None else np.zeros(len(ytest), dtype=bool)
-    counts = counts_at_mask(ytest, selected)
     report = {"algorithm": "l2_logistic", "lambda": chosen, "grid": grid,
-              "calibration": {"ap": ap, "threshold_score": threshold},
-              "test": {"ap": rank["observed_annotation_average_precision"],
-                       "auroc": rank["observed_annotation_auroc"],
-                       "f1": counts["f1"], "precision": counts["annotation_precision"],
-                       "recall": counts["recall"]}}
+              **_binary_report(ycal, calibration, ytest, prediction, ap)}
     model = {"weights": w / scale, "intercept": np.float64(intercept),
-             "threshold_score": np.float64(np.nan if threshold is None else threshold)}
+             "threshold_score": np.float64(THRESHOLD_SCORE)}
     return report, model
 
 
@@ -395,26 +405,10 @@ def logistic_models(blocks, labels, mode, prior, max_iter):
                             "unweighted_l2_logistic" if mode == "explicit_pn" else
                             "annotation_retrieval_logistic"),
               "lambda": chosen, "converged": True, "grid": details,
-              "calibration": {"annotation_ap" if mode != "explicit_pn" else "ap": ap},
-              "test": {"annotation_ap" if mode != "explicit_pn" else "ap":
-                       float(average_precision_score(ye,z_test))}}
-    threshold = None
-    if mode == "explicit_pn":
-        precision, recall, thresholds = precision_recall_curve(yc,z_cal)
-        f1 = np.divide(2*precision[:-1]*recall[:-1], precision[:-1]+recall[:-1],
-                       out=np.zeros(len(thresholds)), where=precision[:-1]+recall[:-1] > 0)
-        best_i = np.flatnonzero(f1 == f1.max())[-1]
-        threshold = float(thresholds[best_i])
-        predicted = z_test >= threshold
-        tp, fp, fn = (int(np.sum(m)) for m in (
-            predicted & (ye==1), predicted & (ye==0), (ye==1) & ~predicted,
-        ))
-        report["calibration"].update(f1=float(f1[best_i]), threshold_score=threshold,
-                                     threshold_probability=float(special.expit(threshold)))
-        report["test"].update(auroc=float(roc_auc_score(ye,z_test)), f1=2*tp/max(1,2*tp+fp+fn),
-                              precision=tp/max(1,tp+fp), recall=tp/max(1,tp+fn))
+              **_binary_report(yc, z_cal, ye, z_test, ap,
+                               annotation=prior is not None or mode != "explicit_pn")}
     return report, {"weights": (w[:-1]/scale).astype(np.float32), "intercept": np.float64(intercept),
-                    "threshold_score": np.float64(threshold if threshold is not None else np.nan)}
+                    "threshold_score": np.float64(THRESHOLD_SCORE)}
 
 
 def error_stats(actual,pred):

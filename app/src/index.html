@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; img-src blob: data:; font-src https://cdn.jsdelivr.net https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; img-src blob: data:; font-src https://cdn.jsdelivr.net https://fonts.gstatic.com; worker-src blob:; connect-src 'self' blob: data:; base-uri 'none'; form-action 'none'">
 <title>ChemFacet</title>
 <style>
 {{css/page.css}}
@@ -143,7 +143,7 @@
   </div>
  </section>
 </div>
-<footer class="colophon"><div id="cm-code"></div><div id="cm-version">ChemFacet SMILES　·　2026.11.17</div></footer>
+<footer class="colophon"><div id="cm-code"></div><div id="cm-version">ChemFacet SMILES</div></footer>
 </div>
 <div hidden id="cm-data">{{data/cm-data.json}}</div>
 <div hidden id="cm-fallback">{{data/cm-fallback.json}}</div>
@@ -335,6 +335,7 @@ await Promise.all(['cm-fallback','cm-coords','cp-coords'].map(async id=>{
 {{js/readers.js}}
 {{js/attachments.js}}
 {{js/exports.js}}
+{{js/inference.js}}
 {{js/predictions.js}}
 {{js/viewer.js}}
 {{js/navigation.js}}

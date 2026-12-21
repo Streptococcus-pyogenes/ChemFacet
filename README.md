@@ -8,9 +8,9 @@ I want to make screening practical on a personal computer. A language model enco
 
 ## Prototype
 
-Download [ChemFacet.html](app/ChemFacet.html) using the **Download raw file** button, then open it in a browser. The [app guide](app/) lists input formats and explains the saved examples.
+Follow the [local setup guide](app/) to run the released models on new SMILES strings and protein sequences using a CPU. For a quick preview, download [ChemFacet.html](app/ChemFacet.html) using **Download raw file** and open it in a browser.
 
-The interface accepts pasted inputs and files, links structural views to individual atoms or residues, and exports results. The screenshots show **saved example predictions**. Running the models on new inputs inside the desktop app is still in development.
+The interface accepts pasted inputs and files, links structural views to individual atoms or residues, and exports results. Selecting a record runs the corresponding model locally. The screenshots show an earlier version of the examples.
 
 <p align="center">
   <a href="assets/molecule.jpg"><img width="48%" src="assets/molecule.jpg" alt="SMILES input, a 3D molecular viewer, and the first six property and activity predictions"></a>
@@ -55,7 +55,9 @@ Across 268 protein binary tasks, mean AP reached **0.7735** with both random pro
 
 ### Released predictors
 
-The [released models](weights/) use a single fixed Random Top-K projection per domain with seed 20261210. Each task has its own linear predictor. The [task index](results/) links held-out scores to the individual weight files for 6,766 molecular tasks, 2,243 single-protein tasks and two protein-pair tasks. Figure 5 summarizes the matched comparison across three seeds. The browser retains older SMILES example scores from the SAE experiment.
+The [released models](weights/) use a single fixed Random Top-K projection per domain with seed 20261210. Each task has its own linear predictor. The [task index](results/) links held-out scores to the individual weight files for 6,766 molecular tasks, 2,243 single-protein tasks and two protein-pair tasks. Figure 5 summarizes the matched comparison across three seeds. The app uses the single-input predictors for both live analysis and saved examples.
+
+All **3,730 classifiers** use a sigmoid cutoff of **0.5**. A score at or above the cutoff gives **O**. Lower scores give **X**. [Test precision, recall and F1](notes/003-thresholds.md) use the same rule. For positive–unlabeled tasks, the reference labels indicate whether an annotation was recorded.
 
 ## Training loss
 
@@ -78,7 +80,7 @@ The model recovered 94.07% of masked tokens on validation. It filled every blank
 Across 268 protein classification tasks, a sparse autoencoder improved mean average precision from 0.7465 to 0.7653. A random Top-K control reached 0.7729. The ranking changed across task families.
 
 **[03  ·  What changes when every classifier uses 0.5?](notes/003-thresholds.md)**  
-Tuning the decision threshold raised average F1 across molecular tasks but lowered F1 when all decisions were pooled. The two summaries answer different questions about screening.
+The fixed cutoff makes predictions comparable across the app and the released weights. See how precision, recall and F1 differ across molecular tasks, single proteins and protein pairs.
 
 ## Reproduce an analysis
 
@@ -88,13 +90,13 @@ Run this command from the repository root with Python 3.9 or later. It uses the 
 python analysis/thresholds.py
 ```
 
-The script recomputes test precision, recall, macro F1 and pooled F1 for both threshold policies. [See the expected output and evaluation design](notes/003-thresholds.md).
+The script recomputes test precision, recall, macro F1 and pooled F1 at 0.5 and checks every classifier against the published score table. [See the expected output and evaluation design](notes/003-thresholds.md).
 
 ## Development
 
-Pretraining is complete for all three encoders. The next milestones are local inference for new inputs, CPU latency and memory measurements, and downstream evaluation of structure embeddings. Predicting a full structure from a sequence and a sequence from coordinates are longer-term goals.
+Pretraining is complete for all three encoders. The app runs local inference on SMILES strings and protein sequences. The next milestones are CPU latency and memory measurements and downstream evaluation of structure embeddings. Predicting a full structure from a sequence and a sequence from coordinates are longer-term goals.
 
-The browser prototype runs from an HTML file. The model weights are distributed through [GitHub Releases](https://github.com/Streptococcus-pyogenes/ChemFacet/releases/tag/v0.1.0). Training datasets and intermediate checkpoints are excluded.
+The browser connects to a local Python server for inference. The model weights are distributed through [GitHub Releases](https://github.com/Streptococcus-pyogenes/ChemFacet/releases/tag/v0.1.1). Training datasets and intermediate checkpoints are excluded.
 
 ## License
 

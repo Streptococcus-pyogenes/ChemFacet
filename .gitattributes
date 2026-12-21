@@ -6,4 +6,5 @@
 *.safetensors binary
 *.zip binary
 *.ps1 text eol=crlf
+*.cmd text eol=crlf
 assets/chemfm*/*.json -text

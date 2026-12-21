@@ -11,7 +11,7 @@ from urllib.request import Request, urlopen
 
 
 ROOT = Path(__file__).resolve().parent
-RELEASE = "https://github.com/Streptococcus-pyogenes/ChemFacet/releases/download/v0.1.0/"
+RELEASE = "https://github.com/Streptococcus-pyogenes/ChemFacet/releases/download/"
 BLOCK = 1024 * 1024
 
 
@@ -38,7 +38,8 @@ def download(path, row):
     if start == row["size"] and valid(tmp, row):
         tmp.rename(path)
         return
-    request = Request(RELEASE + row["file"], headers={"User-Agent": "ChemFacet-download/0.1"})
+    version = row.get("release", "v0.1.0")
+    request = Request(RELEASE + version + "/" + row["file"], headers={"User-Agent": "ChemFacet-download/0.1.1"})
     if 0 < start < row["size"]:
         request.add_header("Range", f"bytes={start}-")
     with urlopen(request, timeout=120) as response:
