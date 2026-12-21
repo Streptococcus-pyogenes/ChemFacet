@@ -63,4 +63,6 @@ The next milestones are local inference for new inputs, CPU latency and memory m
 
 This repository currently contains research notes, analysis code and prototype screenshots. The desktop installer, model weights and training data are outside this release.
 
-[MIT license](LICENSE)
+## License
+
+The [MIT License](LICENSE) covers all original ChemFacet materials in this repository, including code, research notes, evaluation data, figures and screenshots. Future releases of the desktop app and model weights will use the same license. Third-party materials remain subject to their own terms.
