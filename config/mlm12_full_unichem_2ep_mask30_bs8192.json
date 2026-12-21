@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "seed": 20261108,
+  "model": {
+    "hidden": 768,
+    "layers": 12,
+    "ffn_intermediate": 2048,
+    "q_heads": 12,
+    "kv_heads": 4,
+    "head_dim": 64,
+    "vocab_size": 320,
+    "norm_eps": 1e-05,
+    "rope_theta": 10000.0,
+    "max_context": 4096
+  },
+  "architecture_notes": {
+    "parameters": 76120320,
+    "attention": "bidirectional full attention within each molecule; FlashAttention varlen; GQA",
+    "qk_normalization": "independent per-head RMSNorm of Q/K with shared head-dimension scales",
+    "attention_gate": "input-dependent headwise sigmoid on SDPA output before output projection",
+    "activation": "SwiGLU",
+    "position_encoding": "RoPE, native context from scratch; no position scaling",
+    "moe": false,
+    "initialization": "strictly loaded from frozen 12-layer AR best.pt including untied output head",
+    "looped": false,
+    "xsa": false,
+    "deep_supervision": false
+  },
+  "data": {
+    "manifest_path": "/srv/chemfacet/data2/datasets/UniChem/structure_split_998_001_001_v1/manifest.json",
+    "manifest_fingerprint": "fe56ea5b6b8e38988d3ffdcca1189d1901081d49e56c57a8d6b4752096acb10f",
+    "teacher_tokenizer": "assets/chemfm_tokenizer/tokenizer.json",
+    "tokenizer_sha256": "2733d8b49d263329705d62737c528f11ae7d356ee21d37a68f0b1d3c2c441907",
+    "runtime_root": "scripts/unichem_runtime",
+    "train_rows": 188425089,
+    "validation_rows": 188337,
+    "test_rows": 188489,
+    "source_quarantine_rows": 61,
+    "max_context": 4096,
+    "augmentation": "deterministic online random SMILES, one view per original source row per epoch",
+    "augmentation_seed_key": [
+      "seed",
+      "UCI",
+      "epoch",
+      "stable source row identity"
+    ],
+    "augmentation_timeout_seconds": 1.0,
+    "augmentation_failure_policy": "audited fallback to original, no row drops",
+    "long_augmented_view_policy": "fallback to original if augmented context exceeds 4096",
+    "original_encoding_failure_policy": "fail; never silently truncate, drop, or ignore unknown characters",
+    "bos_token_id": null,
+    "eos_token_id": 265,
+    "validation_augmentation": false,
+    "test_usage": "held out; not evaluated during pretraining",
+    "tokenizer_path": "assets/chemfm_mlm_tokenizer/tokenizer.json",
+    "original_tokenizer_sha256": "bfee8848589807ae8a360461a0f717e29928ff76d18c21c0f869bd7fdd79c7df",
+    "mask_token_id": 266,
+    "validation_masking": "fixed per source row, pure mask 30 percent, EOS excluded"
+  },
+  "batch": {
+    "global_batch_size": 8192,
+    "micro_molecules": 2048,
+    "micro_tokens": 8388608,
+    "workers_per_rank": 6,
+    "prefetch_factor": 2,
+    "drop_last": false,
+    "loss_normalization": "global selected MLM target-token mean with DDP world-size correction",
+    "validation_workers_per_rank": 1,
+    "per_gpu_batch_size": 2048,
+    "gradient_accumulation_steps": 1
+  },
+  "optimizer": {
+    "name": "fused AdamW",
+    "peak_lr": 0.0001,
+    "min_lr": 1e-05,
+    "betas": [
+      0.9,
+      0.95
+    ],
+    "eps": 1e-08,
+    "weight_decay": 0.05,
+    "gradient_clip_norm": 1.0
+  },
+  "lr_schedule": {
+    "name": "linear warmup then cosine",
+    "warmup_updates": 1000,
+    "min_lr": 1e-05,
+    "total_updates": 46004
+  },
+  "training": {
+    "epochs": 2,
+    "world_size": 4,
+    "precision": "BF16 autocast with FP32 parameters and optimizer state",
+    "objective": "bidirectional same-position pure-MASK reconstruction",
+    "log_every_updates": 10,
+    "validation_every_updates": 1000,
+    "checkpoint_every_updates": 1000,
+    "validation_subset_rows": 10000,
+    "validation_batch_molecules": 256,
+    "checkpoint_selection": "fixed unaugmented validation subset CE",
+    "full_validation_at_epoch_end": true,
+    "planned_train_molecule_visits": 376850178,
+    "cpu_threads_per_rank": 4,
+    "activation_checkpointing": true,
+    "initial_validation": true
+  },
+  "masking": {
+    "probability": 0.3,
+    "random_replacement_probability": 0.0,
+    "mask_token_id": 266,
+    "exclude_special_tokens": true,
+    "unchanged_selected_probability": 0.0,
+    "strategy": "pure_mask",
+    "eos_token_id": 265,
+    "seed_scheme": "source row identity + epoch + separate train/validation domain",
+    "zero_target_molecule_policy": "allow; assert global batch targets positive"
+  },
+  "warm_start": {
+    "optimizer": "new AdamW; no AR optimizer state",
+    "reuse_output_head": true,
+    "path": "/srv/chemfacet/data2/runs/chemfm-ai-pipeline/dense12_qknorm_gate_full_unichem_4ep_bs8192_lr1e3/best.pt",
+    "sha256": "565a85b5b9bf1d17f48691782d7155ed1dbb2e6d43c39053b9996ef0172191a7"
+  }
+}

@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; img-src blob: data:; font-src https://cdn.jsdelivr.net https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; base-uri 'none'; form-action 'none'">
+<title>ChemFacet</title>
+<style>
+{{css/page.css}}
+</style>
+</head>
+<body>
+<div id="cf-out" data-save-file aria-label="ChemFacet">
+<div id="cf-predict-mol" aria-label="ChemFacet · 저분자" lang="ko">
+<style>
+{{css/molecule.css}}
+</style>
+<div class="sheet">
+<canvas class="grain" aria-hidden="true"></canvas>
+<header class="mast">
+ <div class="signature">
+ <svg viewBox="0 0 40 40" aria-hidden="true"><g id="cm-emblem" stroke="currentColor" fill="none" stroke-width="1.25"></g></svg>
+ <b>ChemFacet</b>
+ </div>
+ <button class="lang" id="cm-lang">English</button>
+</header>
+<div class="workspace">
+ <nav class="domains" aria-label="분석 대상">
+  <button type="button" data-domain="0" aria-pressed="true" aria-controls="cf-predict-mol" aria-label="저분자">
+   <span class="glyph">
+    <svg aria-hidden="true" width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65">
+     <path d="M4.2 12.6 12.5 7.8 20.8 12.6V22.2L12.5 27 4.2 22.2Z"/>
+     <path d="M7.2 14.3 12.5 11.2M17.9 14.4V20.4M12.5 23.6 7.2 20.5M20.8 12.6 26.2 9.4"/>
+     <circle cx="27.4" cy="7.4" r="2.5"/>
+    </svg>
+   </span>
+   <span class="domain-name"><strong>저분자</strong><small>Small Molecule</small></span>
+  </button>
+  <button type="button" data-domain="1" aria-pressed="false" aria-controls="cp-map" aria-label="아미노산 서열">
+   <span class="glyph">
+    <svg aria-hidden="true" width="28" height="28" viewBox="0 0 32 32" stroke="currentColor" stroke-linecap="round" fill="none">
+     <path d="M4 7H28M4 16H26M4 25H23" stroke-width="1.2"/>
+     <path d="M5 7h4m6 0h1m5 0h5M6 16h1m5 0h6m6 0h2M5 25h5m6 0h1m5 0h1" stroke-width="4" stroke-linecap="butt"/>
+    </svg>
+   </span>
+   <span class="domain-name"><strong>아미노산 서열</strong><small>Protein Sequence</small></span>
+  </button>
+  <button type="button" data-domain="2" aria-pressed="false" aria-controls="cp-stage" aria-label="단백질 구조">
+   <span class="glyph">
+    <svg aria-hidden="true" width="29" height="29" viewBox="0 0 32 32" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">
+     <g transform="rotate(32 16 16)">
+      <path d="M22 4C27 10 4 6 9 13M22 13C27 19 4 15 9 22M22 22C26 26 16 26 13 28" fill="none" stroke-width="2" opacity=".56"/>
+      <path d="M12 1.5C16 1.5 21 2 22.4 4.4Q23.1 6 21 7Q20.8 5.2 12 4.6ZM8.9 10C10 13 24.9 10 22.3 15.2L21.2 16.2C20.5 13.4 5.8 16 8.9 10ZM8.9 19C10 22 24.9 19 22.3 24.2L21.2 25.2C20.5 22.4 5.8 25 8.9 19Z" stroke-width=".65" fill="currentColor"/>
+      <path d="M16 27C12 27.8 9.5 29 10.6 31" fill="none" stroke-width="2.15"/>
+     </g>
+    </svg>
+   </span>
+   <span class="domain-name"><strong>단백질 구조</strong><small>Protein Structure</small></span>
+  </button>
+ </nav>
+ <div class="entry" id="cm-entry">
+  <form class="molinput sourcepanel" id="cm-form" autocomplete="off">
+   <div class="inputbar">
+    <div class="inputtitle"><label id="cm-label" for="cm-input">SMILES</label><output id="cm-amount" for="cm-input"></output></div>
+    <div class="importers inputactions" id="cm-imports">
+     <button type="button" id="cm-openfile" class="importfile">파일 첨부</button>
+     <button type="button" id="cm-export" class="sendfile" aria-haspopup="dialog" aria-expanded="false">내보내기</button>
+     <input type="file" id="cm-file" multiple accept=".smi,.smiles,.mol,.sdf,.csv,.tsv,.txt" hidden>
+     <select id="cm-example" class="fromlist" aria-label="저분자 예시"></select>
+     <button type="button" id="cm-go" class="run"></button>
+    </div>
+   </div>
+   <div class="editline sourcebox">
+    <textarea id="cm-input" rows="7" spellcheck="false" autocapitalize="off" maxlength="2500" autocomplete="off" aria-describedby="cm-notice" dir="ltr"></textarea>
+    <button type="button" class="erase" id="cm-clear" aria-label="지우기">×</button>
+   </div>
+  </form>
+  <div id="cm-notice" class="notice" role="status" hidden></div>
+ </div>
+ <section class="spread" id="cm-view" aria-labelledby="cm-name">
+  <div class="panehead">
+   <h2 id="cm-name">분자 구조</h2>
+   <div class="about" id="cm-facts"><span class="formula" id="cm-formula"></span><span class="mass" id="cm-mass"></span></div>
+   <div class="arrows" id="cm-jump" hidden></div>
+  </div>
+  <div class="molecular-view">
+   <div class="specimen" id="cm-stage"><canvas id="cm-ball" role="img"></canvas></div>
+   <div id="cm-plane" hidden><div class="sketch" id="cm-sketch" role="img"></div></div>
+   <div class="molblank" id="cm-no-3d" role="status" hidden></div>
+   <svg aria-hidden="true" class="marker" id="cm-marker"></svg>
+   <button type="button" class="view-expand" id="cm-expand" aria-controls="cm-view" aria-label="전체 화면" aria-pressed="false" hidden></button>
+  </div>
+  <div class="figtools" id="cm-tools">
+   <div class="stylechoice" id="cm-dimensions" role="group" aria-label="구조 표시 방식">
+    <button type="button" data-dim="2" aria-controls="cm-plane" aria-pressed="false">2D</button>
+    <button type="button" data-dim="3" aria-controls="cm-stage" aria-pressed="true">3D</button>
+   </div>
+   <div class="zoom" id="cm-3d-tools">
+    <button class="icon" id="cm-out" aria-label="3D 축소"></button><output id="cm-percent">100%</output><button class="icon" id="cm-in" aria-label="3D 확대"></button>
+    <i aria-hidden="true"></i><button class="icon" id="cm-reset" aria-label="3D 시점 초기화"></button>
+   </div>
+   <div class="zoom" id="cm-2d-tools" hidden>
+    <button class="icon" id="cm-flat-out" aria-label="2D 축소"></button><output id="cm-flat-percent">100%</output><button class="icon" id="cm-flat-in" aria-label="2D 확대"></button>
+    <i aria-hidden="true"></i><button class="icon" id="cm-flat-reset" aria-label="2D 시점 초기화"></button>
+   </div>
+  </div>
+  <div id="cm-readout" hidden>
+   <div class="seqpick" id="cm-slider"><span>1</span><input id="cm-cursor" type="range" min="1" max="1" step="1" aria-label="원자 위치"><span id="cm-end"></span></div>
+   <div id="cm-atom" role="status" aria-atomic="true"><b></b><span id="cm-element"></span><span id="cm-atomic"></span></div>
+  </div>
+ </section>
+ <section id="cm-functions" aria-labelledby="cm-title">
+  <div class="reporthead">
+   <h2 id="cm-title">물성·활성 예측</h2>
+   <span id="cm-basis"></span>
+   <div id="cm-select" class="molsel" hidden></div>
+   <button type="button" class="link" aria-expanded="false" aria-controls="cm-archive" id="cm-link"></button>
+  </div>
+  <div class="inlinepred" id="cm-inline">
+   <div class="pred-tools">
+    <label class="pred-filter">
+     <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" aria-hidden="true"><circle cx="8.4" cy="8.4" r="5.8"/><path d="M12.6 12.6 18 18"/></svg>
+     <input id="cm-quick" type="search" autocomplete="off" maxlength="160" spellcheck="false" aria-label="물성·활성 예측 검색" aria-controls="cm-highlights">
+    </label>
+    <span class="pred-range" id="cm-range"></span>
+   </div>
+   <div class="pred-head" id="cm-columns" aria-hidden="true"></div>
+   <div class="pred-scroll">
+    <div class="pred-list" id="cm-highlights" role="region" aria-labelledby="cm-title"></div>
+    <input class="pred-slider" id="cm-scrollbar" aria-label="물성·활성 예측 스크롤" aria-controls="cm-highlights" type="range" min="0" max="1" value="0" step="1" orient="vertical" hidden>
+   </div>
+  </div>
+  <div class="notyet" id="cm-absent" hidden></div>
+  <div id="cm-archive" class="archive" hidden>
+ <div class="filters">
+  <label><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="5.8"/><path d="m12 12 5.5 5.5"/></svg><input type="search" id="cm-search" maxlength="160" autocomplete="off" aria-label="Search tasks"></label>
+  <label><select id="cm-group" aria-label="Category"></select></label>
+  <label><select id="cm-kind" aria-label="Task type"></select></label>
+ </div>
+ <div id="cm-rows"></div>
+ <div class="paging"><span id="cm-count" role="status"></span><div class="arrows" id="cm-pages"></div></div>
+  </div>
+ </section>
+</div>
+<footer class="colophon"><div id="cm-code"></div><div id="cm-version">ChemFacet SMILES　·　2026.11.17</div></footer>
+</div>
+<div hidden id="cm-data">{{data/cm-data.json}}</div>
+<div hidden id="cm-fallback">{{data/cm-fallback.json}}</div>
+<div hidden id="cm-coords">{{data/cm-coords.json}}</div>
+</div>
+<div id="cf-predict-prot" aria-label="ChemFacet · 단백질" hidden lang="ko">
+<style>
+{{css/protein.css}}
+</style>
+<div class="sheet">
+<canvas class="grain" aria-hidden="true"></canvas>
+<header class="mast">
+ <div class="signature">
+ <svg viewBox="0 0 40 40" aria-hidden="true"><g id="cp-emblem" stroke="currentColor" fill="none" stroke-width="1.25"></g></svg>
+ <b>ChemFacet</b>
+ </div>
+ <button class="lang" id="cp-lang">English</button>
+</header>
+<div class="workspace">
+ <div class="entry" id="cp-entry">
+  <form id="cp-form" class="sourcepanel" autocomplete="off">
+   <div class="inputbar">
+    <div class="inputtitle"><label id="cp-label" for="cp-input"></label><output id="cp-amount" for="cp-input"></output></div>
+    <div class="importers inputactions" id="cp-imports">
+     <button type="button" id="cp-openfile" class="importfile">파일 첨부</button>
+     <button type="button" id="cp-export" class="sendfile" aria-haspopup="dialog" aria-expanded="false">내보내기</button>
+     <input type="file" id="cp-file" multiple hidden>
+     <select id="cp-example" class="fromlist" aria-label="단백질 예시"></select>
+     <button type="button" id="cp-go" class="run" hidden></button>
+    </div>
+   </div>
+   <div class="sourcebox">
+    <textarea id="cp-input" rows="7" spellcheck="false" autocapitalize="off" dir="ltr" maxlength="5000000" aria-describedby="cp-notice"></textarea>
+    <button type="button" id="cp-clear" class="erase" aria-label="지우기">×</button>
+   </div>
+   <div id="cp-notice" class="notice" role="status" hidden></div>
+  </form>
+ </div>
+ <div class="spread" id="cp-view">
+  <section id="cp-structure" class="proteinpane structurepane" aria-labelledby="cp-struct-head">
+   <div class="panehead" id="cp-xyz-head"><h2 id="cp-struct-head">단백질 구조</h2><div class="arrows" id="cp-jump" hidden></div></div>
+   <div id="cp-output-3d" class="reference-line" hidden><div class="structure-meta"><span id="cp-origin-3d"></span><span id="cp-provenance"></span></div><button type="button" class="link dismiss-ref"></button></div>
+   <div id="cp-wait-3d" class="waiting">
+    <div class="engraving" aria-hidden="true"><svg viewBox="0 0 320 185" id="cp-fold-mark" fill="none"></svg></div>
+    <button type="button" class="run" id="cp-fold" aria-describedby="cp-fold-help" aria-controls="cp-stage">구조 예측</button>
+    <div class="tip" id="cp-fold-help" role="status"></div>
+   </div>
+   <div id="cp-no-coords" class="waiting" hidden></div>
+   <div class="specimen" id="cp-stage" hidden>
+    <canvas id="cp-ball"></canvas>
+    <svg aria-hidden="true" class="marker" id="cp-marker"></svg>
+    <button type="button" class="view-expand" id="cp-expand" aria-controls="cp-structure" aria-label="전체 화면" aria-pressed="false" hidden></button>
+   </div>
+   <div class="figtools" hidden>
+    <div class="stylechoice" role="group" aria-label="Protein view"><button data-mode="ribbon" aria-pressed="true">Ribbon</button><button data-mode="trace" aria-pressed="false">Cα trace</button></div>
+    <div class="zoom">
+     <button class="icon" id="cp-out" aria-label="Zoom out"></button><output id="cp-percent">100%</output><button class="icon" id="cp-in" aria-label="Zoom in"></button>
+     <i aria-hidden="true"></i><button class="icon" id="cp-reset" aria-label="Reset view"></button>
+    </div>
+   </div>
+   <div id="cp-pdbdata">
+    <div class="seqpick" id="cp-slider"><span id="cp-start">1</span><input aria-label="Residue index" type="range" min="1" max="76" step="1" id="cp-cursor"><span id="cp-end"></span></div>
+    <div class="coordnote" id="cp-current" hidden><span></span><span></span></div>
+    <div id="cp-info" role="status" aria-atomic="true" hidden>
+     <div id="cp-residue"><strong></strong><span></span><span></span></div>
+     <div class="coordnote" id="cp-residue-data"><span></span><span></span></div>
+    </div>
+   </div>
+  </section>
+  <section class="proteinpane sequencepane" aria-labelledby="cp-name">
+   <div class="panehead" id="cp-seq-head">
+    <h2 id="cp-name">서열 지도</h2><div class="arrows" id="cp-step"></div>
+   </div>
+   <div id="cp-wait-seq" class="waiting" hidden>
+    <div class="engraving" aria-hidden="true"><svg viewBox="0 0 320 185" id="cp-sequence-mark" fill="none"></svg></div>
+    <button type="button" class="run" id="cp-inverse" aria-describedby="cp-inverse-help" aria-controls="cp-seq-out cp-map-area">서열 예측</button>
+    <div class="tip" id="cp-inverse-help" role="status"></div>
+   </div>
+   <div id="cp-seq-out" hidden>
+    <div class="reference-line"><span id="cp-origin-seq" role="status"></span><button type="button" class="link dismiss-ref"></button></div>
+   </div>
+   <div id="cp-map-area">
+  <section id="cp-map" aria-label="서열 지도">
+   <div class="strandwrap" id="cp-strandwrap">
+    <canvas id="cp-band" aria-hidden="true"></canvas>
+    <input type="range" min="1" max="76" id="cp-scrub" aria-label="잔기 위치">
+    <span id="cp-hairline" aria-hidden="true"></span>
+   </div>
+   <div id="cp-scale" aria-hidden="true"></div>
+   <div id="cp-letters"></div>
+   <div class="mapkey" id="cp-key"></div>
+   <div id="cp-selected" role="status"></div>
+  </section>
+   </div>
+  </section>
+ </div>
+ <section id="cp-functions" aria-labelledby="cp-predict">
+  <div class="reporthead">
+   <h2 id="cp-predict">기능 예측</h2>
+   <span id="cp-basis"></span>
+   <div id="cp-sub" class="molsel" hidden></div>
+   <button class="link" type="button" aria-expanded="false" aria-controls="cp-archive" id="cp-browse"></button>
+  </div>
+  <div class="inlinepred" id="cp-inline">
+   <div class="pred-tools">
+    <label class="pred-filter">
+     <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" aria-hidden="true"><circle cx="8.4" cy="8.4" r="5.8"/><path d="M12.6 12.6 18 18"/></svg>
+     <input id="cp-quick" type="search" autocomplete="off" maxlength="150" spellcheck="false" aria-label="기능 예측 검색" aria-controls="cp-picks">
+    </label>
+    <span class="pred-range" id="cp-range"></span>
+   </div>
+   <div class="pred-head" id="cp-columns" aria-hidden="true"></div>
+   <div class="pred-scroll">
+    <div class="pred-list" id="cp-picks" role="region" aria-labelledby="cp-predict"></div>
+    <input class="pred-slider" id="cp-scrollbar" aria-label="기능 예측 스크롤" aria-controls="cp-picks" type="range" min="0" max="1" value="0" step="1" orient="vertical" hidden>
+   </div>
+  </div>
+  <div id="cp-absent" class="notyet" hidden></div>
+  <div class="archive" id="cp-archive" hidden>
+ <div class="filters">
+  <label><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="5.8"/><path d="m12 12 5.5 5.5"/></svg><input type="search" id="cp-search" maxlength="150" autocomplete="off" aria-label="Search tasks"></label>
+  <label><select id="cp-group" aria-label="Prediction type"></select></label>
+  <label class="sourcepicker"><select id="cp-source" aria-label="Source"></select></label>
+ </div>
+ <div id="cp-rows"></div>
+ <div class="paging"><span id="cp-count" role="status"></span><div class="arrows" id="cp-pages"></div></div>
+  </div>
+ </section>
+</div>
+<footer class="colophon"><div class="descriptor" id="cp-code"></div></footer>
+</div>
+<div hidden id="cp-data">{{data/cp-data.json}}</div>
+<div hidden id="cp-coords">{{data/cp-coords.json}}</div>
+</div>
+<style>
+{{css/shared.css}}
+</style>
+<template id="cf-export-ui">
+ <section class="out-panel" role="dialog" hidden>
+  <div class="out-top"><h2 class="out-title"></h2><button class="out-close" type="button"></button></div>
+  <div class="out-empty" role="status" hidden></div>
+  <fieldset class="out-form">
+   <div class="out-options">
+    <label><span class="out-a"></span><select class="out-type"></select></label>
+    <label><span class="out-b"></span><select class="out-format"></select></label>
+   </div>
+   <div class="out-scope">
+    <div class="out-c"></div>
+    <div class="out-range"><button type="button" value="one"></button><button type="button" value="all"></button><button type="button" value="some"></button></div>
+    <div class="out-custom" hidden>
+     <div class="out-find"><input class="out-search" type="search" autocomplete="off"><button type="button" class="out-toggle"></button></div>
+     <div class="out-list"></div>
+    </div>
+   </div>
+   <label class="out-predict"><span class="out-d"></span><select class="out-filter"></select></label>
+   <div class="out-note"></div>
+   <div class="out-bottom"><span class="out-message" role="status"></span><button type="button" class="out-cancel"></button><button type="button" class="out-save"></button></div>
+  </fieldset>
+  <textarea readonly class="out-copy" aria-label="Export" hidden></textarea>
+  <img class="out-preview" alt="ChemFacet" hidden>
+ </section>
+</template>
+<template id="cf-filebar">
+ <div class="droptarget" hidden aria-hidden="true"><b></b><span></span></div>
+ <div class="filedata">
+  <div class="fileline" hidden>
+   <div class="filelabel">
+    <svg width="15" height="18" viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round" aria-hidden="true"><path d="M2 1.5h7.5l4.5 4.6v12.4H2zM9 1.5v5h5M5 10h6M5 13.5h5"/></svg>
+    <select class="filenames"></select>
+    <span class="filemeta" role="status"></span>
+   </div>
+   <select class="records"></select>
+   <div class="filetools">
+    <button type="button" class="discard"></button>
+   </div>
+  </div>
+  <div class="notice" role="status" hidden></div>
+ </div>
+</template>
+<script async src="https://cdn.jsdelivr.net/npm/smiles-drawer@2.1.7/dist/smiles-drawer.min.js"></script>
+<script id="cm-ocl-lib" async src="https://cdn.jsdelivr.net/npm/openchemlib@8.21.0/dist/openchemlib-full.js"></script>
+<script>
+(async()=>{
+const app=document.getElementById('cf-out')
+await Promise.all(['cm-fallback','cm-coords','cp-coords'].map(async id=>{
+ const node=app.querySelector('#'+id),bytes=Uint8Array.from(atob(node.textContent),ch=>ch.charCodeAt(0))
+ node.textContent=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
+}))
+{{js/readers.js}}
+{{js/attachments.js}}
+{{js/exports.js}}
+{{js/predictions.js}}
+{{js/viewer.js}}
+{{js/navigation.js}}
+{{js/molecule.js}}
+{{js/protein.js}}
+{{js/startup.js}}
+</script>
+</div>
+</body>
+</html>

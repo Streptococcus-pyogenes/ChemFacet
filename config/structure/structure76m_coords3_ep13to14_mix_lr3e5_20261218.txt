@@ -1,0 +1,7 @@
+source_ckpt='/srv/chemfacet/data2/runs/chemfacet-protein/structure76m_coords3_ep12_ctx32768_lr3e6_20261216/latest.pt'
+old='/srv/chemfacet/data2/datasets/ChemFacet/structure-coords3-2026-12-07'
+torchrun --standalone --nproc-per-node=4 scripts/train_mix.py  \
+    --data-dir "$old" --run-dir "$PWD" --epoch-offset 12 --epochs 2 --world-size 4  \
+    --seed 20261208 --pdb-fraction .10 --token-budget 32768  \
+    --start-lr 6e-7 --peak-lr 3e-5 --min-lr 6e-7 --warmup-updates 5000  \
+    --log-every 50 --save-every 1000 --continue-from "$source_ckpt"

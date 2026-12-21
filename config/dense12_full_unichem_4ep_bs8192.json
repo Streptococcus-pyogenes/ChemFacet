@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "seed": 20261101,
+  "model": {
+    "hidden": 768,
+    "layers": 12,
+    "ffn_intermediate": 2048,
+    "q_heads": 12,
+    "kv_heads": 4,
+    "head_dim": 64,
+    "vocab_size": 320,
+    "norm_eps": 1e-05,
+    "rope_theta": 10000.0,
+    "max_context": 4096
+  },
+  "architecture_notes": {
+    "parameters": 76120320,
+    "attention": "causal full attention; FlashAttention varlen; GQA",
+    "qk_normalization": "independent per-head RMSNorm of Q/K with shared head-dimension scales",
+    "attention_gate": "input-dependent headwise sigmoid on SDPA output before output projection",
+    "activation": "SwiGLU",
+    "position_encoding": "RoPE, native context from scratch; no position scaling",
+    "moe": false,
+    "initialization": "random from scratch; no Teacher weights or distillation",
+    "looped": false,
+    "xsa": false,
+    "deep_supervision": false
+  },
+  "data": {
+    "manifest_path": "/srv/chemfacet/data2/datasets/UniChem/structure_split_998_001_001_v1/manifest.json",
+    "manifest_fingerprint": "fe56ea5b6b8e38988d3ffdcca1189d1901081d49e56c57a8d6b4752096acb10f",
+    "teacher_tokenizer": "assets/chemfm_tokenizer/tokenizer.json",
+    "tokenizer_sha256": "bfee8848589807ae8a360461a0f717e29928ff76d18c21c0f869bd7fdd79c7df",
+    "runtime_root": "scripts/unichem_runtime",
+    "train_rows": 188425089,
+    "validation_rows": 188337,
+    "test_rows": 188489,
+    "source_quarantine_rows": 61,
+    "max_context": 4096,
+    "augmentation": "deterministic online random SMILES, one view per original source row per epoch",
+    "augmentation_seed_key": [
+      "seed",
+      "UCI",
+      "epoch",
+      "stable source row identity"
+    ],
+    "augmentation_timeout_seconds": 1.0,
+    "augmentation_failure_policy": "audited fallback to original, no row drops",
+    "long_augmented_view_policy": "fallback to original if augmented context exceeds 4096",
+    "original_encoding_failure_policy": "fail; never silently truncate, drop, or ignore unknown characters",
+    "bos_token_id": null,
+    "eos_token_id": 265,
+    "validation_augmentation": false,
+    "test_usage": "held out; not evaluated during pretraining"
+  },
+  "batch": {
+    "global_batch_size": 8192,
+    "micro_molecules": 512,
+    "micro_tokens": 32768,
+    "workers_per_rank": 6,
+    "prefetch_factor": 2,
+    "drop_last": false,
+    "loss_normalization": "global prediction-token mean with DDP world-size correction",
+    "validation_workers_per_rank": 1
+  },
+  "optimizer": {
+    "name": "fused AdamW",
+    "peak_lr": 0.001,
+    "min_lr": 1e-05,
+    "betas": [
+      0.9,
+      0.95
+    ],
+    "eps": 1e-08,
+    "weight_decay": 0.05,
+    "gradient_clip_norm": 1.0
+  },
+  "lr_schedule": {
+    "name": "linear warmup then cosine",
+    "warmup_updates": 3000,
+    "min_lr": 1e-05,
+    "total_updates": 92008
+  },
+  "training": {
+    "epochs": 4,
+    "world_size": 4,
+    "precision": "BF16 autocast with FP32 parameters and optimizer state",
+    "objective": "causal language modeling hard-target cross entropy",
+    "log_every_updates": 20,
+    "validation_every_updates": 2000,
+    "checkpoint_every_updates": 2000,
+    "validation_subset_rows": 10000,
+    "validation_batch_molecules": 256,
+    "checkpoint_selection": "fixed unaugmented validation subset CE",
+    "full_validation_at_epoch_end": true,
+    "planned_train_molecule_visits": 753700356,
+    "cpu_threads_per_rank": 4
+  }
+}

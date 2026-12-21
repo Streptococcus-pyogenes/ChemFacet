@@ -1,0 +1,5 @@
+data=/srv/chemfacet/data2/datasets/ChemFacet/structure-coords3-2026-12-07
+source='/srv/chemfacet/data2/runs/chemfacet-protein/structure76m_coords3_4ep_20261208/latest.pt'
+torchrun --standalone --nproc-per-node=4 scripts/train_chemfacet_structure.py --data-dir "$data" --run-dir "$PWD" --epoch-offset 4 --epochs 3 \
+        --seed 20261208 --token-budget 32768 --world-size 4 --pdb-fraction 0.10 \
+        --start-lr 3e-5 --peak-lr 1e-4 --min-lr 1e-5 --warmup-updates 3000 --continue-from "$source"

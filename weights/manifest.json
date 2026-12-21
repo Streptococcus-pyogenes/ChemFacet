@@ -1,0 +1,95 @@
+[
+  {
+    "source": "chemfacet-protein/mlm76m_uniref50_ep11_full49152_20261201/latest.pt",
+    "state_key": "model_state_dict",
+    "configuration": {
+      "hidden": 768,
+      "layers": 12,
+      "ffn_intermediate": 2048,
+      "q_heads": 12,
+      "kv_heads": 4,
+      "head_dim": 64,
+      "vocab_size": 64,
+      "norm_eps": 1e-05,
+      "rope_theta": 10000.0,
+      "max_context": 47540
+    },
+    "step": 62749,
+    "entries": 147,
+    "source_sha256": "4bdb57c23f8c025cd8397c1b0754921476f474ab23029793b15dd7e66bfea053",
+    "file": "protein-mlm.safetensors",
+    "size": 302922976,
+    "sha256": "813bb0ce2c1dcbbed0a20487ec95579818a6a8455d59cf452a4f5d9b3d9b16dd"
+  },
+  {
+    "source": "chemfm-ai-pipeline/mlm12_from_ar_full_unichem_2ep_mask30_bs8192_lr1e4_20261108/best.pt",
+    "state_key": "model_state_dict",
+    "configuration": {
+      "hidden": 768,
+      "layers": 12,
+      "ffn_intermediate": 2048,
+      "q_heads": 12,
+      "kv_heads": 4,
+      "head_dim": 64,
+      "vocab_size": 320,
+      "norm_eps": 1e-05,
+      "rope_theta": 10000.0,
+      "max_context": 4096
+    },
+    "step": 46000,
+    "entries": 147,
+    "source_sha256": "ba8ac53f7f0583f0680a6f277a1bd88616a5adc52d6264fae67e0855dfedf065",
+    "file": "smiles-mlm.safetensors",
+    "size": 304495848,
+    "sha256": "85efa4d9188c630631b51271174af7979b0d509de4a161caf87a246aa787e4eb"
+  },
+  {
+    "source": "chemfacet-protein/structure76m_coords3_ep13to14_mix_lr3e5_20261218/latest.pt",
+    "state_key": "model",
+    "configuration": {
+      "max_context": 32768,
+      "register_tokens": 8
+    },
+    "step": 208855,
+    "entries": 150,
+    "source_sha256": "db1e44c60f6189bab9d8daf5741b9306f5c32d97769412ec855db53850b0667a",
+    "file": "structure.safetensors",
+    "size": 302622228,
+    "sha256": "b3a7c7542112f3f2e3615cecd5e0d1251f1879a2787322ebbfbbf1913e4d68c6"
+  },
+  {
+    "file": "heads-protein-pure-20261210-01.zip",
+    "size": 275167506,
+    "sha256": "64a70e8361dffb4dd382157e2fd30895e5c40354ca484aae2745d2c59ba578ea",
+    "files": 2245,
+    "source": "analysis/chemfm-ai-pipeline/random_topk_pure_v1_20261216/protein/cpu_probes/seed_20261210"
+  },
+  {
+    "file": "heads-smiles-pure-20261210-01.zip",
+    "size": 810419642,
+    "sha256": "49993b238395abe51003de1fe39972df9809720a3012bdb2ebc59813a0627000",
+    "files": 3289,
+    "source": "analysis/chemfm-ai-pipeline/random_topk_pure_v1_20261216/smiles/cpu_probes/seed_20261210"
+  },
+  {
+    "file": "heads-smiles-pure-20261210-02.zip",
+    "size": 810434612,
+    "sha256": "ab48482bc18f57bda2cbb89cfe73dd06a93e9bb9ffb5324f4f899ac696d87536",
+    "files": 3361,
+    "source": "analysis/chemfm-ai-pipeline/random_topk_pure_v1_20261216/smiles/cpu_probes/seed_20261210"
+  },
+  {
+    "file": "heads-smiles-pure-20261210-03.zip",
+    "size": 24880603,
+    "sha256": "fb08f8b464079d8f3a2fb3df79b6b72038f6c46b2204b878a5a3a2f4afcaa35a",
+    "files": 104,
+    "source": "analysis/chemfm-ai-pipeline/random_topk_pure_v1_20261216/smiles/cpu_probes/seed_20261210"
+  },
+  {
+    "file": "heads-smiles-pure-20261210-04.zip",
+    "size": 2989463,
+    "sha256": "e54ce9d7c15f521223df7bcd77af785c8595d568889d26f6e41dea6d16206a93",
+    "files": 12,
+    "source": "random_topk_pure_v1_20261216/smiles/gpu_probes/seed_20261210"
+  }
+]

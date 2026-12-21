@@ -4,9 +4,11 @@
 
 I want to make screening practical on a personal computer. A language model encodes each input once. Thousands of small predictors can then reuse the same features, and adding a new property only requires fitting another predictor.
 
-[Prototype](#prototype) · [Models](#model-design) · [Downstream experiments](#downstream-experiments) · [Training loss](#training-loss) · [Research notes](#research-notes) · [Reproduce an analysis](#reproduce-an-analysis)
+[Prototype](#prototype) · [Models](#model-design) · [Code](SOURCE.md) · [Weights](weights/) · [Results](results/) · [Training loss](#training-loss) · [Research notes](#research-notes)
 
 ## Prototype
+
+Download [ChemFacet.html](app/ChemFacet.html) using the **Download raw file** button, then open it in a browser. The [app guide](app/) lists input formats and explains the saved examples.
 
 The interface accepts pasted inputs and files, links structural views to individual atoms or residues, and exports results. The screenshots show **saved example predictions**. Running the models on new inputs inside the desktop app is still in development.
 
@@ -24,6 +26,8 @@ The interface accepts pasted inputs and files, links structural views to individ
 The illustrated protein structures come from the Protein Data Bank, entries [1UBQ](https://www.rcsb.org/structure/1UBQ) and [1MBN](https://www.rcsb.org/structure/1MBN). The prototype labels these references separately from model predictions.
 
 ## Model design
+
+[Training code and settings](SOURCE.md) · [Download model weights](weights/) · [Tokenizers and input statistics](assets/)
 
 I pretrained three encoders. The SMILES and amino acid models share a Transformer design and learn separate weights. The third encoder reads partially observed 3D coordinates and reconstructs the missing positions.
 
@@ -49,11 +53,17 @@ The comparison covers **8,837 tasks** across the two language models. Each task 
 
 Across 268 protein binary tasks, mean AP reached **0.7735** with both random projection biases set to zero. The [earlier control](notes/002-protein-controls.md) retained the SAE’s learned input bias and reached **0.7729**. The rankings vary by task family.
 
+### Released predictors
+
+The [released models](weights/) use a single fixed Random Top-K projection per domain with seed 20261210. Each task has its own linear predictor. The [task index](results/) links held-out scores to the individual weight files for 6,766 molecular tasks, 2,243 single-protein tasks and two protein-pair tasks. Figure 5 summarizes the matched comparison across three seeds. The browser retains older SMILES example scores from the SAE experiment.
+
 ## Training loss
 
 ![Training and validation loss by optimizer step for the SMILES and protein language models, followed by training and validation coordinate errors for the structure encoder.](assets/figures/06-loss.png)
 
 **Figure 6.** The language panels start at step 2,000 and show token cross-entropy. The structure panels cover the entire run and use mean squared error per coordinate (Å²). [View SVG](assets/figures/06-loss.svg)
+
+[Download the interactive loss viewer](app/loss-steps.html) with **Download raw file** and open it locally to explore individual logged steps.
 
 The blue training curves use a centered window of up to 101 logged values. The language panels show the 10th–90th percentile band and a fixed validation subset of 10,000 examples. Each objective has its own step counter.
 
@@ -84,8 +94,8 @@ The script recomputes test precision, recall, macro F1 and pooled F1 for both th
 
 Pretraining is complete for all three encoders. The next milestones are local inference for new inputs, CPU latency and memory measurements, and downstream evaluation of structure embeddings. Predicting a full structure from a sequence and a sequence from coordinates are longer-term goals.
 
-This repository contains model documentation, training curves, research notes, analysis code and prototype screenshots. The desktop installer, model weights and training data are outside this release.
+The browser prototype runs from an HTML file. The model weights are distributed through [GitHub Releases](https://github.com/Streptococcus-pyogenes/ChemFacet/releases/tag/v0.1.0). Training datasets and intermediate checkpoints are excluded.
 
 ## License
 
-The [MIT License](LICENSE) covers all original ChemFacet materials in this repository, including code, research notes, evaluation data, figures and screenshots. Future releases of the desktop app and model weights will use the same license. Third-party materials remain subject to their own terms.
+The [MIT License](LICENSE) covers original ChemFacet code, weights, research notes, evaluation results and figures. Third-party materials retain their own terms. See the [tokenizer attribution](assets/) and [example credits](app/CREDITS.md).
