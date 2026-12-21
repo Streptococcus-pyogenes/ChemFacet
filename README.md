@@ -1,10 +1,10 @@
 ![ChemFacet · a small molecule and a protein visualized in the prototype](assets/chemfacet.jpg)
 
-**ChemFacet is a desktop screening tool in development for small molecules and proteins.** The goal is to enter a SMILES string or a protein sequence, inspect its structure, and screen a wide range of properties on a local computer.
+**ChemFacet is a desktop screening tool in development for small molecules and proteins.** It brings molecular structures, protein sequences and property predictions into one local workspace.
 
-I want to add a new property by training a small predictor, without retraining the entire model. The molecule or protein encoder does the expensive work once, and many predictors reuse its output.
+I want to make screening practical on a personal computer. A language model encodes each input once. Thousands of small predictors can then reuse the same features, and adding a new property only requires fitting another predictor.
 
-[Prototype](#prototype) · [Model design](#model-design) · [Research notes](#research-notes) · [Reproduce an analysis](#reproduce-an-analysis)
+[Prototype](#prototype) · [Models](#model-design) · [Downstream experiments](#downstream-experiments) · [Training loss](#training-loss) · [Research notes](#research-notes) · [Reproduce an analysis](#reproduce-an-analysis)
 
 ## Prototype
 
@@ -25,16 +25,39 @@ The illustrated protein structures come from the Protein Data Bank, entries [1UB
 
 ## Model design
 
-![Each input passes through its own frozen encoder. Several linear predictors share the resulting embedding.](assets/architecture.svg)
+I pretrained three encoders. The SMILES and amino acid models share a Transformer design and learn separate weights. The third encoder reads partially observed 3D coordinates and reconstructs the missing positions.
 
-I pretrained separate language models for SMILES and amino acid sequences. Keeping the encoder fixed lets me fit a linear classifier or regressor for each task, even when few examples carry that particular label. The diagram shows the shared computation. The experiments below also test different ways of transforming the embedding before fitting the predictors.
+![Three encoders for SMILES, amino acid sequences and protein backbone coordinates. The two language models feed linear predictors. The structure encoder reconstructs masked coordinates.](assets/figures/01-overview.png)
 
-| Model | Pretraining | Prediction tasks in the prototype |
+**Figure 1.** The prototype shows saved examples from the two language models. The structure branch shows its pretraining task. [View SVG](assets/figures/01-overview.svg)
+
+| Model and architecture | Pretraining | Training curves |
 |---|---|---|
-| SMILES · 76.1M parameters | UniChem · autoregressive training followed by masked language modeling | 2,353 classification and 4,413 regression |
-| Protein · 75.7M parameters | UniRef50 · masked language modeling | 268 binary classification, 1,107 positive–unlabeled annotation and 868 regression |
+| [SMILES language model](models/smiles.md) | UniChem · 4 causal epochs, then 2 masked epochs | [SMILES loss](models/smiles.md#training-loss) |
+| [Protein sequence model](models/protein.md) | UniRef50 · 2 causal epochs, then 11 masked epochs | [Sequence loss](models/protein.md#training-loss) |
+| [Protein structure encoder](models/structure.md) | ESMFold2 and PDB · 14 epochs of masked coordinate reconstruction | [Coordinate loss](models/structure.md#training-loss) |
 
-The counts describe the example catalog. Each task has its own evaluation set and metric. For positive–unlabeled tasks, a missing annotation leaves the true label unknown.
+## Downstream experiments
+
+How much does learning a sparse representation help? I compared the original hidden states, a trained sparse autoencoder (SAE) and a fixed random projection. I kept the data split and linear prediction task the same across all three representations.
+
+![Three feature maps compared on 8,837 tasks. Random Top-K has the highest summary score in all five groups. The last column reports paired differences.](assets/figures/05-downstream.png)
+
+**Figure 5.** Classification uses mean average precision (AP). Regression uses median R². The last column takes the difference within each task before summarizing. [View SVG](assets/figures/05-downstream.svg)
+
+The comparison covers **8,837 tasks** across the two language models. Each task had scores for all three representations. The prototype counts in Figure 1 describe its own catalog. For positive–unlabeled tasks, AP measures how well the model retrieves recorded annotations among unlabeled examples.
+
+Across 268 protein binary tasks, mean AP reached **0.7735** with both random projection biases set to zero. The [earlier control](notes/002-protein-controls.md) retained the SAE’s learned input bias and reached **0.7729**. The rankings vary by task family.
+
+## Training loss
+
+![Training and validation loss by optimizer step for the SMILES and protein language models, followed by training and validation coordinate errors for the structure encoder.](assets/figures/06-loss.png)
+
+**Figure 6.** The language panels start at step 2,000 and show token cross-entropy. The structure panels cover the entire run and use mean squared error per coordinate (Å²). [View SVG](assets/figures/06-loss.svg)
+
+The blue training curves use a centered window of up to 101 logged values. The language panels show the 10th–90th percentile band and a fixed validation subset of 10,000 examples. Each objective has its own step counter.
+
+View the first 2,000 steps for [SMILES](models/smiles.md#training-loss) and [protein sequences](models/protein.md#training-loss), or inspect [coordinate errors by validation source](models/structure.md#training-loss).
 
 ## Research notes
 
@@ -59,9 +82,9 @@ The script recomputes test precision, recall, macro F1 and pooled F1 for both th
 
 ## Development
 
-The next milestones are local inference for new inputs, CPU latency and memory measurements, and a structure encoder for coordinate-based predictions. Longer-term work includes predicting structure from sequence and sequence from structure.
+Pretraining is complete for all three encoders. The next milestones are local inference for new inputs, CPU latency and memory measurements, and downstream evaluation of structure embeddings. Predicting a full structure from a sequence and a sequence from coordinates are longer-term goals.
 
-This repository currently contains research notes, analysis code and prototype screenshots. The desktop installer, model weights and training data are outside this release.
+This repository contains model documentation, training curves, research notes, analysis code and prototype screenshots. The desktop installer, model weights and training data are outside this release.
 
 ## License
 

@@ -54,4 +54,4 @@ I trained a 12-layer Transformer with 76,120,320 parameters on 188,425,089 UniCh
 - Precision — BF16 inference with FP32 softmax
 - Scope — checkpoint-selection validation data. Free generation, property prediction and held-out test performance require separate evaluations.
 
-[Back to ChemFacet](../README.md)
+[SMILES model and training curves](../models/smiles.md) · [Back to ChemFacet](../README.md)

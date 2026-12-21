@@ -14,6 +14,8 @@ AP measures how well a model ranks positive examples ahead of negatives across d
 
 The SAE gained 0.0187 AP over the original embeddings. The random control gained 0.0264. The SAE beat the seed-averaged control on 82 of 268 tasks.
 
+The random projection in this experiment retained the SAE’s learned input bias. A [later comparison](../README.md#downstream-experiments) set both biases to zero and measured 0.7735 mean AP on the same 268 tasks.
+
 ## Where did the ranking change?
 
 The two largest task families accounted for 228 of the 268 tasks. Their results pointed in different directions.
@@ -37,4 +39,4 @@ An improvement over the original embeddings leaves open how much of the gain com
 - Differences use unrounded scores. The comparisons are descriptive. No statistical significance claim is made.
 - Comparison table SHA-256 — `4bc7eeca4208da0be0199203f87e1e04732b08281efeee35dff298eeb9612291`.
 
-[Back to ChemFacet](../README.md)
+[Protein sequence model and training curves](../models/protein.md) · [Back to ChemFacet](../README.md)
