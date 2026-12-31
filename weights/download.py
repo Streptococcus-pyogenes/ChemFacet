@@ -39,7 +39,7 @@ def download(path, row):
         tmp.rename(path)
         return
     version = row.get("release", "v0.1.0")
-    request = Request(RELEASE + version + "/" + row["file"], headers={"User-Agent": "ChemFacet-download/0.1.1"})
+    request = Request(RELEASE + version + "/" + row["file"], headers={"User-Agent": "ChemFacet-download/0.2.0"})
     if 0 < start < row["size"]:
         request.add_header("Range", f"bytes={start}-")
     with urlopen(request, timeout=120) as response:

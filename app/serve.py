@@ -174,7 +174,8 @@ def main():
             print("Already running at", url)
         return
     missing = [row["file"] for row in json.loads((ROOT / "weights" / "manifest.json").read_text("utf-8"))
-               if row["file"] != "structure.safetensors" and not (args.weights / row["file"]).is_file()]
+               if row["file"].startswith(("smiles-mlm.", "protein-mlm.", "heads-protein-", "heads-smiles-"))
+               and not (args.weights / row["file"]).is_file()]
     if missing:
         parser.error("Missing files in " + str(args.weights) + "\n" + "\n".join(missing))
     engine = Engine(args.weights, args.cache, args.threads)

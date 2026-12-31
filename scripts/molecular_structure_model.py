@@ -3,7 +3,10 @@ import torch
 from torch import nn
 from torch.utils.checkpoint import checkpoint
 
-from molecular_masked_model import EncoderBlock, RMSNorm
+if __package__:
+    from .molecular_masked_model import EncoderBlock, RMSNorm
+else:
+    from molecular_masked_model import EncoderBlock, RMSNorm
 
 
 REGISTER_COUNT = 8

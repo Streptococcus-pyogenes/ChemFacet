@@ -6,7 +6,7 @@ From the repository root, use a Python 3.11 environment and run the following co
 
 ```shell
 python -m pip install -r app/requirements.txt
-python weights/download.py smiles-mlm.safetensors protein-mlm.safetensors "heads-*.zip"
+python weights/download.py smiles-mlm.safetensors protein-mlm.safetensors "heads-protein-*.zip" "heads-smiles-*.zip"
 python app/serve.py --open
 ```
 
@@ -26,7 +26,7 @@ Switch between Small Molecule, Protein Sequence and Protein Structure in the lef
 
 Both language models use the released block 9 features, Pure Random Top-K (seed 20261210), max pooling and a frozen linear predictor per task. RDKit canonicalizes SMILES with stereochemistry before tokenization. The model accepts up to 511 SMILES tokens plus EOS. Longer protein sequences are split at the encoder context limit and pooled across pieces. Small differences in BF16 arithmetic across CPUs and GPUs can change predictions near the cutoff.
 
-The sequence tab excludes the two predictors that require protein pairs. Protein references are identified by PDB accession. Structure prediction, inverse folding and structure-based function prediction remain unconnected.
+The sequence tab excludes the two predictors that require protein pairs. Protein references are identified by PDB accession. Structure prediction and inverse folding remain unconnected. The [structure predictors](../models/structure.md#predict-from-coordinates) run separately from the command line. The viewer uses Cα traces, while the predictors take N, Cα and C coordinates with a mask for missing atoms.
 
 Classification uses **O** for sigmoid scores ≥ 0.5 and **X** below 0.5. The scores are uncalibrated. For positive–unlabeled tasks, **X** does not establish biological absence. Regression values use task-specific units where available.
 

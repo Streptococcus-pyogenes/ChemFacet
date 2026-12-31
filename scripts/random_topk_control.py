@@ -1,4 +1,4 @@
-"""Layer-nine Random Top-K projection used by both final encoders."""
+"""Layer-nine Random Top-K projection for the language encoders and shared input statistics."""
 from pathlib import Path
 import numpy as np
 import torch

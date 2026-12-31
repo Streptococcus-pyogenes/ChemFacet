@@ -476,14 +476,19 @@ def ridge_models(blocks, labels, max_iter):
 
 def fit(domain, kind, features, labels, *, mode="explicit_pn", prior=None):
     """Fit one prediction head. Supply train, calibration and test splits in order."""
-    if domain not in ("smiles", "protein") or kind not in ("classification", "regression"):
-        raise ValueError("Choose smiles or protein, then classification or regression.")
+    if domain not in ("smiles", "protein", "protein_structure") or kind not in ("classification", "regression"):
+        raise ValueError("Choose smiles, protein or protein_structure, then classification or regression.")
+    if domain == "protein_structure" and kind == "classification":
+        if mode not in ("explicit_pn", "positive_unlabeled"):
+            raise ValueError("Use explicit_pn or positive_unlabeled for structure classification.")
+        if (mode == "positive_unlabeled") != (prior is not None):
+            raise ValueError("Supply (annotation frequency, prevalence) only for PU fitting.")
     dtype = np.float64 if domain == "smiles" else np.float32
     blocks = [sparse.csr_matrix(x, dtype=dtype, copy=True) for x in features]
     labels = [np.asarray(y, dtype=np.float64) for y in labels]
     if len(blocks) != 3 or len(labels) != 3 or any(y.shape != (x.shape[0],) for x, y in zip(blocks, labels)):
         raise ValueError("Provide one target per feature row in train, calibration and test.")
-    if domain == "protein":
+    if domain in ("protein", "protein_structure"):
         if kind == "classification":
             return logistic_models(blocks, labels, mode, prior, 160)
         return ridge_models(blocks, labels, 160)

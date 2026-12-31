@@ -83,8 +83,7 @@ def load_model(path):
             model = _build(record)
     except (ImportError, OSError) as exc:
         raise ImportError(
-            f"{exc}\nStrict loading needs PyTorch and safetensors. Original model imports "
-            "also need FlashAttention. "
+            f"{exc}\nStrict loading needs PyTorch and safetensors. "
             "Use --verify-only for a checksum check without these dependencies."
         ) from exc
     state = load_file(str(path), device="cpu")

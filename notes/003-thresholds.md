@@ -4,7 +4,7 @@ The app reports **O** for a sigmoid score of **0.5 or higher** and **X** below i
 
 ## Test results for the released predictors
 
-The 3,730 classifiers share one cutoff. Each task has its own linear weights on the frozen layer 9 Pure Random Top-K representation, seed 20261210. The table covers 31,452,364 task–example decisions. A molecule or protein can appear in more than one task.
+The 3,730 SMILES and protein sequence classifiers share one cutoff. The [structure results](004-structure.md) report the 1,377 structure classifiers separately. Each task has its own linear weights on the frozen layer 9 Pure Random Top-K representation, seed 20261210. The table covers 31,452,364 task–example decisions. A molecule or protein can appear in more than one task.
 
 | Panel | Tasks | Tasks with defined precision | Mean precision | Mean recall | Macro F1 | Pooled F1 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

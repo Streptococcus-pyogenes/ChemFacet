@@ -14,6 +14,14 @@ The two language encoders started from causal pretraining on [SMILES](scripts/tr
 
 Call `extract(model, domain, rows)` with a CUDA encoder in evaluation mode, `"smiles"` or `"protein"`, and a batch of canonical SMILES or uppercase sequences. [Fitting](scripts/pure_topk_fit.py) accepts separate train, calibration and test matrices and labels in that order. It selects regularization on calibration data and returns metrics and fitted parameters for one task. Positive-unlabeled tasks use the task-specific prior supplied at fitting time.
 
+## Protein backbone coordinates
+
+[Extract structure features](scripts/structure_topk_extract.py) with the [epoch 14 encoder](models/structure.md). Each of the four right-handed PCA orientations uses block 9, the same [training statistics](assets/random_topk/structure/stats.npz) and the same archived projection. Features are max-pooled over observed residues, then joined as the mean and population standard deviation across the four views. The vector has 65,536 entries. A BioPlex pair has 131,072 entries.
+
+[Inference](scripts/structure_predict.py) applies each exported head to the raw feature vector. The archive contains the fitted coefficients and intercept in this space. The portable [fitting routine](scripts/pure_topk_fit.py) accepts `domain="protein_structure"` and the same train, calibration and test convention as the sequence model. Use `mode="positive_unlabeled"` and `prior=(annotation_frequency, prevalence)` together for nnPU. The archived full run used GPU solvers on four RTX A6000s. The portable routine fits individual tasks with SciPy. Small differences in numerical precision and optimizer convergence can change the selected penalty.
+
+[Reproduce the comparisons](analysis/structure_scores.py) · [Read the evaluation protocol](notes/004-structure.md)
+
 ## Requirements
 
-The [loader](weights/load_model.py) checks release files before loading. The encoders use PyTorch, safetensors and FlashAttention. Extraction and fitting also use NumPy, tokenizers, SciPy and scikit-learn. Training requires the corresponding prepared data, split manifests and any parent checkpoints. Run from the repository root and set data paths for your environment. The configuration files preserve the original run settings, including references to intermediate training artifacts.
+Use PyTorch, safetensors and NumPy for [structure inference](models/structure.md#predict-from-coordinates). The original attention kernel runs on CUDA with FlashAttention. The PyTorch fallback handles each packed input independently. Language extraction and fitting also use tokenizers, SciPy and scikit-learn. Training requires prepared data, split manifests and any parent checkpoints. The configuration files preserve the original training settings.

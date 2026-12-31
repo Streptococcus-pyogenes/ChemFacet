@@ -8,7 +8,25 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 from torch.utils.checkpoint import checkpoint
-from flash_attn import flash_attn_varlen_func
+try:
+    from flash_attn import flash_attn_varlen_func
+except ImportError:
+    flash_attn_varlen_func = None
+
+
+def _packed_sdpa(q, k, v, cu):
+    """Keep packed sequences independent when using native PyTorch attention."""
+    boundaries = cu.tolist()
+    repeats = q.shape[1] // k.shape[1]
+    parts = []
+    for start, stop in zip(boundaries, boundaries[1:]):
+        query = q[start:stop].transpose(0, 1)
+        key = k[start:stop].transpose(0, 1).repeat_interleave(repeats, dim=0)
+        value = v[start:stop].transpose(0, 1).repeat_interleave(repeats, dim=0)
+        parts.append(F.scaled_dot_product_attention(
+            query[None], key[None], value[None], dropout_p=0.0
+        )[0].transpose(0, 1))
+    return torch.cat(parts, dim=0)
 
 
 class RMSNorm(nn.Module):
@@ -46,8 +64,11 @@ class BidirectionalAttention(nn.Module):
         v = self.v_proj(x).view(size, self.kv_heads, self.head_dim)
         q = (q.float() * cos + rotate_half(q.float()) * sin).to(v.dtype)
         k = (k.float() * cos + rotate_half(k.float()) * sin).to(v.dtype)
-        attended = flash_attn_varlen_func(q, k, v, cu, cu, maximum, maximum,
-                                         dropout_p=0., causal=False)
+        if q.is_cuda and flash_attn_varlen_func is not None:
+            attended = flash_attn_varlen_func(q, k, v, cu, cu, maximum, maximum,
+                                             dropout_p=0., causal=False)
+        else:
+            attended = _packed_sdpa(q, k, v, cu)
         attended = attended * torch.sigmoid(self.output_gate(x)).unsqueeze(-1)
         return self.o_proj(attended.reshape(size, self.q_heads * self.head_dim))
 
