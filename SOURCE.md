@@ -1,4 +1,6 @@
-# Encoder source
+# ChemFacet source
+
+## Encoders
 
 | Encoder | Model and training | Settings |
 | --- | --- | --- |
@@ -7,6 +9,19 @@
 | Protein structure | [Backbone coordinate encoder](scripts/molecular_structure_model.py) · [Mixed-data continuation](scripts/train_mix.py) | [Training stages](config/structure/) · [Final schedule](scripts/epoch14_lr.py) |
 
 The two language encoders started from causal pretraining on [SMILES](scripts/train_unichem_dense.py) and [protein sequences](scripts/train_chemfacet_protein.py). The structure encoder reconstructs masked N, Cα and C coordinates from a partially observed backbone. Its final training stage uses a 32,768-token context.
+
+## Folding and inverse folding
+
+| Source snapshot | Network | Training loop | Optimized input pipeline |
+|---|---|---|---|
+| [Folding](models/folding/) | [Fold](models/folding/code/fold_model.py) | [Distributed training](models/folding/code/train.py) | [Parallel loader](models/folding/fold_input.py) |
+| [Inverse folding](models/inverse-folding/) | [InverseFold](models/inverse-folding/code/model.py) | [Single GPU training](models/inverse-folding/code/train.py) | [Mapped reader](models/inverse-folding/input_pipeline.py) |
+
+The two runs share a split of **25,068,227 training records** and a fixed panel of **1,398 validation examples**. The original split excluded 1,739 training records and five validation records longer than 32,760 residues. The runs kept each included complex intact. The token budgets in the training tables refer to packed batches.
+
+These folders preserve the model and training logic for review. Each uses its own local imports. Both depend on Linux, Python 3.11 or later, CUDA, PyTorch, NumPy, FlashAttention and Triton. The runs used prepared data shards, batch plans and the original sequence and structure checkpoints. The bundled checksum files identify those two initialization checkpoints. Folding and inverse folding weights are pending.
+
+I replaced machine-specific paths with relative paths and left out server launchers, data preparation for the original split and run artifacts. Both trainers include source files in their checkpoint signatures, so the public snapshots cannot resume the private runs unchanged.
 
 ## Random Top-K
 

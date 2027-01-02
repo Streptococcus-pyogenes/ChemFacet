@@ -4,7 +4,7 @@
 
 ChemFacet accepts SMILES strings, amino acid sequences and protein backbone coordinates. Each encoder produces features that thousands of linear predictors can share. The [local app](app/) runs the two language models. The [structure command](models/structure.md#predict-from-coordinates) runs directly on coordinates.
 
-[Prototype](#prototype) · [Models](#model-design) · [Structure results](#protein-structure) · [Code](SOURCE.md) · [Weights](weights/) · [Results](results/) · [Training loss](#training-loss) · [Research notes](#research-notes)
+[Prototype](#prototype) · [Models](#model-design) · [Folding and inverse folding](#protein-folding-and-inverse-folding) · [Structure results](#protein-structure) · [Code](SOURCE.md) · [Weights](weights/) · [Results](results/) · [Training loss](#training-loss) · [Research notes](#research-notes)
 
 ## Prototype
 
@@ -40,6 +40,17 @@ I pretrained three encoders. The SMILES and amino acid models share a Transforme
 | [SMILES language model](models/smiles.md) | UniChem · 4 causal epochs, then 2 masked epochs | [SMILES loss](models/smiles.md#training-loss) |
 | [Protein sequence model](models/protein.md) | UniRef50 · 2 causal epochs, then 11 masked epochs | [Sequence loss](models/protein.md#training-loss) |
 | [Protein structure encoder](models/structure.md) | ESMFold2 and PDB · 14 epochs of masked coordinate reconstruction | [Coordinate loss](models/structure.md#training-loss) |
+
+### Protein folding and inverse folding
+
+I built two 172M-parameter models from the same pretrained encoders. For folding, I froze the sequence encoder and trained the structure network. For inverse folding, I reversed their roles.
+
+| Model | Input | Prediction | Source |
+|---|---|---|---|
+| [Folding](models/folding/) | Amino acid sequence | 3D backbone coordinates for N, Cα and C | [Model](models/folding/code/fold_model.py) · [Training](models/folding/code/train.py) |
+| [Inverse folding](models/inverse-folding/) | 3D backbone coordinates | Amino acid scores at each residue | [Model](models/inverse-folding/code/model.py) · [Training](models/inverse-folding/code/train.py) |
+
+**In development.** Both folders include architecture diagrams, training settings and optimized source code. Weights and final evaluations for these two models are pending. The desktop prototype still uses reference structures and sequences for its examples.
 
 ## Downstream experiments
 
@@ -124,9 +135,9 @@ The first checks the language model classifiers at 0.5. The second reproduces th
 
 ## Development
 
-All three encoders have downstream evaluations. The local app runs SMILES and sequence inference and visualizes supplied structures. The structure predictors currently run through Python. Predicting coordinates from an amino acid sequence and predicting a sequence from coordinates are separate tasks.
+All three encoders have downstream evaluations. The local app runs SMILES and sequence inference and visualizes supplied structures. The Python interface predicts properties from supplied coordinates. [Folding and inverse folding](#protein-folding-and-inverse-folding) are separate research models under development.
 
-The [download guide](weights/) lists all required files across [GitHub Releases](https://github.com/Streptococcus-pyogenes/ChemFacet/releases/tag/v0.2.0). Training datasets, embedding caches and intermediate checkpoints stay outside the repository.
+The [download guide](weights/) lists the files for the released encoders and downstream predictors on [GitHub Releases](https://github.com/Streptococcus-pyogenes/ChemFacet/releases/tag/v0.2.0). Training datasets, embedding caches and intermediate checkpoints stay outside the repository.
 
 ## License
 
